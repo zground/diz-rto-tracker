@@ -15,7 +15,8 @@ export type AnalyticsEvent =
   | 'change_month'        // { direction: 'prev' | 'next' | 'pick' | 'today', method?: 'swipe' }
   | 'pwa_install_prompt'  // { outcome }
   | 'pwa_installed'
-  | 'password_reset_request';
+  | 'password_reset_request'
+  | 'support_click';
 
 type Params = Record<string, string | number | boolean>;
 
