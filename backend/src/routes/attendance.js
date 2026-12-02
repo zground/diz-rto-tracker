@@ -39,7 +39,7 @@ router.get('/', auth, async (req, res) => {
       [req.user.id, start, end]
     );
     const [holidayRows] = await pool.query(
-      'SELECT user_id, date, name FROM holidays WHERE date BETWEEN ? AND ? AND (user_id = ? OR user_id = 0) ORDER BY date, user_id ASC',
+      'SELECT user_id, date, name, kind FROM holidays WHERE date BETWEEN ? AND ? AND (user_id = ? OR user_id = 0) ORDER BY date, user_id ASC',
       [start, end, req.user.id]
     );
 
@@ -49,7 +49,7 @@ router.get('/', auth, async (req, res) => {
     // is processed last and overrides the shared one (user_id 0).
     const holidayByDate = new Map();
     for (const h of holidayRows) {
-      holidayByDate.set(dateOf(h.date), { name: h.name, isShared: h.user_id === 0 });
+      holidayByDate.set(dateOf(h.date), { name: h.name, kind: h.kind, isShared: h.user_id === 0 });
     }
     const holidays = Array.from(holidayByDate, ([date, h]) => ({ date, ...h }));
 

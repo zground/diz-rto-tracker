@@ -20,6 +20,8 @@ const RTO_DAYS = new Set([2, 3, 4]); // Tue, Wed, Thu (0=Sun)
 const APP_TIMEZONE = process.env.APP_TIMEZONE || 'Asia/Manila';
 
 const STATUSES = Object.freeze(['IN_OFFICE', 'APPROVED_ABSENCE', 'BUSINESS_EVENT']);
+/** PH regular holiday, special non-working day, or local/company holiday. */
+const HOLIDAY_KINDS = Object.freeze(['REGULAR', 'SPECIAL', 'LOCAL']);
 const ATTENDED_STATUSES = new Set(['IN_OFFICE', 'BUSINESS_EVENT']);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -130,6 +132,7 @@ function groupByStatus(rows) {
 
 module.exports = {
   STATUSES,
+  HOLIDAY_KINDS,
   ATTENDED_STATUSES,
   isRtoDay,
   isWeekday,

@@ -5,9 +5,13 @@ export interface AttendanceRecord {
   status: AttendanceStatus;
 }
 
+/** PH regular holiday, special non-working day, or local/company holiday. */
+export type HolidayKind = 'REGULAR' | 'SPECIAL' | 'LOCAL';
+
 export interface Holiday {
   date: string;   // YYYY-MM-DD
   name: string;
+  kind: HolidayKind;
   isShared?: boolean;
 }
 
@@ -53,6 +57,9 @@ export interface CalendarDay {
   status: AttendanceStatus | null;
   isHoliday: boolean;
   holidayName?: string;
+  holidayKind?: HolidayKind;
+  /** Occasion icon (🎄, ✝️, 🎖️ …), falling back to the kind's icon. */
+  holidayIcon?: string;
   isSharedHoliday?: boolean;
   isPast: boolean;
   /** Past Tue–Thu with no record and no holiday: counts against compliance. */

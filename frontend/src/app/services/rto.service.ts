@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AttendanceStatus, Holiday, MonthlyData, YtdData } from '../models/rto.models';
+import { AttendanceStatus, Holiday, HolidayKind, MonthlyData, YtdData } from '../models/rto.models';
 
 /** API client. The Authorization header is added by authInterceptor. */
 @Injectable({ providedIn: 'root' })
@@ -29,8 +29,8 @@ export class RtoService {
     return this.http.delete<{ success: boolean; date: string }>(`${this.api}/attendance/${date}`);
   }
 
-  saveHoliday(date: string, name: string): Observable<{ success: boolean; date: string; name: string }> {
-    return this.http.post<{ success: boolean; date: string; name: string }>(`${this.api}/holidays`, { date, name });
+  saveHoliday(date: string, name: string, kind: HolidayKind): Observable<{ success: boolean; date: string; name: string; kind: HolidayKind }> {
+    return this.http.post<{ success: boolean; date: string; name: string; kind: HolidayKind }>(`${this.api}/holidays`, { date, name, kind });
   }
 
   removeHoliday(date: string): Observable<{ success: boolean; date: string }> {

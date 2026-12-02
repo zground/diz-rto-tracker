@@ -1,4 +1,4 @@
- # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.0-blue)
+ # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.1-blue)
 
 Personal return-to-office compliance tracker. Logs daily attendance against company RTO policy (Tue/Wed/Thu requirement) and gives a live compliance percentage at a glance. Installable as an app (PWA) on phone and desktop.
 
@@ -125,6 +125,11 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ---
 
 ## Changelog
+
+### v6.0.1 — December 2026
+- **Fix:** The ring no longer reads 100% after one logged day. It now shows progress toward the month's target; "On track / At risk" and the new pace line use the to-date figures.
+- **Feature:** Holiday kinds (Regular, Special non-working, Local/company) with an occasion icon (🎄 ✝️ 🎖️ 🕯️ …) and the name shown on every screen size. Personal holidays can pick their kind.
+- **Ops:** Requires migration `2026-12-02-v6.0.1.sql` (adds `holidays.kind` and classifies existing rows).
 
 ### v6.0.0 — December 2026
 - **Feature:** Business Event status; counts toward attendance like In Office.
