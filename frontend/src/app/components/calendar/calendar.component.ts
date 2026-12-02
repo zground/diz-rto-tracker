@@ -108,14 +108,14 @@ export class CalendarComponent implements OnInit {
   get ytdTier() { return complianceTier(this.ytd?.ytdPercentage ?? null); }
 
   /**
-   * Ring = progress toward the whole month's target (attended so far ÷ month's
-   * expected days), so it can't read 100% after the first day. The on-pace %
+   * Ring = progress toward the whole month's target: every day logged as
+   * attended this month (past or ahead) ÷ the month's expected days. The on-pace %
    * (stats.percentage, to date) drives the tier label and colour instead.
    */
   get monthProgress(): number | null {
     const s = this.stats;
-    if (!s || s.expectedDaysMonth === 0 || this.phase === 'future') return null;
-    return Math.min(100, Math.round((s.actualDays / s.expectedDaysMonth) * 100));
+    if (!s || s.expectedDaysMonth === 0) return null;
+    return Math.min(100, Math.round((s.attendedDaysMonth / s.expectedDaysMonth) * 100));
   }
 
   get ringOffset(): number {

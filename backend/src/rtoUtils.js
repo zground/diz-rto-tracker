@@ -5,7 +5,9 @@
  *  - Attended       = IN_OFFICE or BUSINESS_EVENT (a business event is work done away from the desk)
  *  - Expected days  = Tue/Wed/Thu, minus holidays, minus approved absences
  *  - Actual days    = ANY weekday (Mon–Fri) attended, excluding holidays
- *  - Percentage     = actualDays / expectedDays × 100
+ *  - Percentage     = actualDays / expectedDays × 100 (to date: the pace)
+ *  - Month progress = attendedDaysMonth / expectedDaysMonth, counting every logged
+ *                     day in the month, including days logged ahead
  *
  * "To date": a day only counts once it has happened. Days after today are out of
  * scope, and today is in scope only once it has a record, so the percentage does
@@ -113,6 +115,7 @@ function calculateRtoStats(year, month, input) {
     actualDays,
     percentage: percentOf(actualDays, expectedDays),
     expectedDaysMonth,
+    attendedDaysMonth,
     remainingDays: Math.max(0, expectedDaysMonth - attendedDaysMonth),
     approvedAbsences: approvedAbsences.length,
     businessEvents: businessEvents.length,
