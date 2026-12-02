@@ -28,9 +28,10 @@ export const STATUS_ORDER: AttendanceStatus[] = ['IN_OFFICE', 'BUSINESS_EVENT', 
 
 export type ComplianceTier = { label: string; color: string };
 
+/** Company bands: 85%+ on track, 80–84% needs attention, below 80% at risk. */
 export function complianceTier(pct: number | null): ComplianceTier {
   if (pct === null) return { label: 'Not started', color: 'var(--muted)' };
-  if (pct >= 90) return { label: 'On track', color: 'var(--ok)' };
-  if (pct >= 70) return { label: 'Needs attention', color: 'var(--warn)' };
+  if (pct >= 85) return { label: 'On track', color: 'var(--ok)' };
+  if (pct >= 80) return { label: 'Needs attention', color: 'var(--warn)' };
   return { label: 'At risk', color: 'var(--risk)' };
 }

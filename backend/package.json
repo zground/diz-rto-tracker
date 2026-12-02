@@ -1,6 +1,6 @@
 {
   "name": "rto-tracker-backend",
-  "version": "6.0.2",
+  "version": "6.0.3",
   "description": "RTO Tracker Backend API",
   "main": "src/index.js",
   "scripts": {
