@@ -1,67 +1,46 @@
-<div class="auth-page login-page">
-  <div class="login-layout">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <span class="brand-icon">🏢</span>
-      <h1>RTO Tracker</h1>
-      <p>Return-To-Office Compliance</p>
-    </div>
+<div class="auth">
+  <section class="auth-brand">
+    <div class="auth-logo"><img src="assets/icons/icon.svg" alt="" /><span>RTO Tracker</span></div>
+    <p class="auth-tagline">Your office days, <em>sorted</em> in one tap.</p>
+    <ul class="auth-points">
+      <li><b>🏢</b>Check in from your home screen</li>
+      <li><b>💼</b>Business events count as office days</li>
+      <li><b>📈</b>Live compliance %, month and year to date</li>
+    </ul>
+  </section>
 
-    <h2 class="auth-title">Sign In</h2>
+  <section class="auth-panel">
+    <div class="auth-card">
+      <h1>Welcome back</h1>
+      <p class="auth-sub">Sign in with your employee number.</p>
 
-    <div class="alert alert-error" *ngIf="error">{{ error }}</div>
+      @if (expired) { <div class="alert alert-info">Your session ended. Please sign in again.</div> }
+      @if (error) { <div class="alert alert-error" role="alert">{{ error }}</div> }
 
-    <form (ngSubmit)="submit()" #f="ngForm" novalidate>
-      <div class="form-group">
-        <label for="empNo">Employee Number</label>
-        <input
-          id="empNo"
-          type="text"
-          [(ngModel)]="employeeNo"
-          name="employeeNo"
-          placeholder="e.g. 383949"
-          autocomplete="username"
-          required
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="pass">Password</label>
-        <div class="input-wrap">
-          <input
-            id="pass"
-            [type]="showPass ? 'text' : 'password'"
-            [(ngModel)]="password"
-            name="password"
-            placeholder="Your password"
-            autocomplete="current-password"
-            required
-          />
-          <button type="button" class="toggle-pass" (click)="showPass = !showPass">
-            {{ showPass ? 'Hide' : 'Show' }}
-          </button>
+      <form (ngSubmit)="submit()" novalidate>
+        <div class="field">
+          <label for="empNo">Employee number</label>
+          <input id="empNo" class="input" type="text" inputmode="text" autocomplete="username" autocapitalize="off"
+                 [(ngModel)]="employeeNo" name="employeeNo" placeholder="e.g. 383949" required />
         </div>
-      </div>
+        <div class="field">
+          <label for="pass">Password</label>
+          <div class="pass-wrap">
+            <input id="pass" class="input" [type]="showPass ? 'text' : 'password'" autocomplete="current-password"
+                   [(ngModel)]="password" name="password" placeholder="Your password" required />
+            <button type="button" class="pass-toggle" (click)="showPass = !showPass" [attr.aria-pressed]="showPass">
+              {{ showPass ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+        </div>
+        <div class="auth-row"><a routerLink="/forgot-password">Forgot password?</a></div>
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="loading">
+          @if (loading) { <span class="spinner"></span> Signing in… } @else { Sign in }
+        </button>
+      </form>
 
-      <div class="forgot-link">
-        <a routerLink="/forgot-password">Forgot password?</a>
-      </div>
-
-      <button type="submit" class="btn-primary" [disabled]="loading">
-        <span *ngIf="loading">Signing in…</span>
-        <span *ngIf="!loading">Sign In</span>
-      </button>
-    </form>
-
-    <p class="auth-switch">
-      Don't have an account? <a routerLink="/register">Register</a>
-    </p>
-  </div>
-
-  <!-- AdSense sidebar — desktop: right column | mobile: below card -->
-  <aside class="login-ad-sidebar" *ngIf="showAd">
-    <app-ad-slot [slot]="adSlot" format="rectangle" [minHeight]="250"></app-ad-slot>
-  </aside>
-
-  </div><!-- /.login-layout -->
+      <p class="auth-switch">New here? <a routerLink="/register">Create an account</a></p>
+      <p class="auth-legal">Personal tool. Not affiliated with your employer.</p>
+    </div>
+  </section>
 </div>

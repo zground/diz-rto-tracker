@@ -1,22 +1,10 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 @Component({
   selector: 'app-footer',
   standalone: true,
-  imports: [CommonModule],
   templateUrl: './footer.component.html',
-  styleUrls: ['./footer.component.css']
+  styleUrls: ['./footer.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class FooterComponent {
-  showCookieBanner = false;
-
-  constructor() {
-    this.showCookieBanner = !localStorage.getItem('cookieAccepted');
-  }
-
-  acceptCookies() {
-    localStorage.setItem('cookieAccepted', 'true');
-    this.showCookieBanner = false;
-  }
-}
+export class FooterComponent {}

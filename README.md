@@ -1,21 +1,25 @@
- # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-5.2.0-blue)
+ # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.0-blue)
 
-Personal return-to-office compliance tracker. Logs daily attendance against company RTO policy (Tue/Wed/Thu requirement) and gives a monthly compliance percentage at a glance.
+Personal return-to-office compliance tracker. Logs daily attendance against company RTO policy (Tue/Wed/Thu requirement) and gives a live compliance percentage at a glance. Installable as an app (PWA) on phone and desktop.
 
-Built with Angular 17, Node.js + Express, and MySQL.
+Built with Angular 17, Node.js 20+ + Express, and MySQL.
 
 ---
 
 ## Features
 
-- Monthly calendar — weekdays only, weekends hidden
-- Click any day to log it as **In Office**, **Approved Leave**, or **Holiday**
-- Quick-action buttons for today's attendance without opening the modal
+- **Installable app (PWA):** home-screen icon, standalone window, offline app shell, "Check in today" shortcut, update prompt
+- Monthly calendar, weekdays only; swipe or tap arrows to change month
+- Tap any day to log it as **In Office**, **Business Event**, **Approved Leave**, or mark it a **Holiday**
+- **Today** card: one-tap logging with Undo
+- **Business Event** (offsite, client visit, company event) counts toward attendance like In Office
+- Compliance counted **to date**: future days never lower the percentage
 - Approved leaves on Tue–Thu are credited and do not hurt compliance
 - Philippine public holidays automatically excluded from expected days
 - **Manual holiday entry** — click any weekday in the modal to mark it as a holiday, enter a name/note, and save it directly to the holidays table; existing holidays can be updated or removed the same way
-- Stats cards: expected days, actual days, compliance %, approved absences
-- Month navigation to review historical months
+- Summary: compliance ring, attended vs expected, month target, business events, leaves, year-to-date
+- Light and dark mode (follows the device)
+- Optional GA4 analytics (consent-gated, no personal data) and one optional AdSense slot
 - Data persists in MySQL — shared across devices and deployments
 
 ---
@@ -25,11 +29,13 @@ Built with Angular 17, Node.js + Express, and MySQL.
 | Rule | Detail |
 |---|---|
 | RTO days | Tuesday, Wednesday, Thursday only |
-| Monday / Friday | Tracked but excluded from compliance calculation |
+| Attended | In Office or Business Event, on any weekday |
+| Monday / Friday | Attendance is a bonus day (adds to actual, never to expected) |
 | Public holidays | Removed from expected days regardless of day |
 | Approved absence (Tue–Thu) | Credited — reduces expected days |
 | Approved absence (Mon/Fri) | Recorded but no compliance impact |
-| Compliance % | `actualDays / expectedDays × 100` |
+| To date | Only past days count, plus today once logged. Future months show no % |
+| Compliance % | `actualDays / expectedDays × 100` (to date) |
 
 ---
 
@@ -38,10 +44,13 @@ Built with Angular 17, Node.js + Express, and MySQL.
 ```
 rto-tracker/
 ├── backend/
-│   ├── schema.sql            # MySQL schema + holiday seed data
+│   ├── schema.sql            # Fresh-install schema + holiday seed data
+│   ├── migrations/           # Run on existing DBs, oldest first
+│   ├── test/                 # node:test unit tests (npm test)
 │   └── src/
 │       ├── index.js          # Express entry point (port 3000)
-│       ├── db.mysql.js       # MySQL connection pool
+│       ├── db.js             # MySQL connection pool
+│       ├── middleware/auth.js
 │       ├── rtoUtils.js       # Compliance calculation logic
 │       └── routes/
 │           ├── attendance.js
@@ -49,15 +58,14 @@ rto-tracker/
 │           └── auth.js
 │
 └── frontend/
-    └── src/app/
-        ├── models/rto.models.ts
-        ├── services/
-        │   ├── rto.service.ts
-        │   └── auth.service.ts
-        └── components/calendar/
-            ├── calendar.component.ts
-            ├── calendar.component.html
-            └── calendar.component.css
+    ├── ngsw-config.json      # Service worker (app shell only, never /api)
+    └── src/
+        ├── manifest.webmanifest
+        └── app/
+            ├── core/             # interceptor, analytics, PWA, toasts, status meta
+            ├── models/rto.models.ts
+            ├── services/         # rto.service.ts, auth.service.ts
+            └── components/       # calendar (dashboard), sheet, auth screens, ad-slot
 ```
 
 ---
@@ -72,7 +80,11 @@ npm install
 node src/index.js     # http://localhost:3000
 ```
 
-Requires a MySQL database. Before running `backend/schema.sql`, make sure the `USE` statement in that file matches your local database name (or select the correct database first), then run it once to create tables and seed Philippine public holidays. Configure credentials in `backend/.env` (see `.env.example` if present).
+Requires Node.js 20+ and a MySQL database. For a fresh database, select it and run `backend/schema.sql` once to create tables and seed Philippine public holidays. For an existing database, run the files in `backend/migrations/` instead. Configure credentials in `backend/.env` (see `.env.example`).
+
+```bash
+npm test              # unit tests for the compliance rules
+```
 
 ### Frontend
 
@@ -92,7 +104,7 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 |--------|----------|---------------|-------------|
 | GET | `/api/attendance` | `?year=&month=` | Monthly attendance, holidays, and stats |
 | GET | `/api/attendance/ytd` | `?year=&month=` | Year-to-date aggregated RTO stats (Jan–selected month) |
-| POST | `/api/attendance/checkin` | `{ date?, status }` | Upsert a record (`IN_OFFICE` or `APPROVED_ABSENCE`) |
+| POST | `/api/attendance/checkin` | `{ date?, status }` | Upsert a record (`IN_OFFICE`, `BUSINESS_EVENT` or `APPROVED_ABSENCE`) |
 | DELETE | `/api/attendance/:date` | — | Remove a record by date (`YYYY-MM-DD`) |
 | GET | `/api/holidays` | `?year=` | List holidays for a year |
 | POST | `/api/holidays` | `{ date, name }` | Add or update a holiday (used by manual holiday entry) |
@@ -113,6 +125,18 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ---
 
 ## Changelog
+
+### v6.0.0 — December 2026
+- **Feature:** Business Event status; counts toward attendance like In Office.
+- **Feature:** Installable PWA with a redesigned, app-like UI (bottom sheets, one-tap Today card with Undo, swipe months, dark mode).
+- **Fix:** Current-month and YTD compliance are counted to date, so future days no longer drag the % down.
+- **Analytics:** GA4 wiring behind consent; off until a Measurement ID is set in `environment*.ts`.
+- **Ads:** AdSense script only loads once a real slot ID is set; login-page ad removed.
+- **Security:** Password reset signs out other sessions (`users.token_version`); reset tokens stored hashed; stricter input validation; 0 backend audit findings (nodemailer 10, Express 4.22.3).
+- **Ops:** Unit tests, CI on pull requests, deploy gated on tests. Requires migration `2026-12-02-v6.0.0.sql`.
+
+### v5.2.0 — October 2026
+- Reusable AdSense slot, ads.txt, GitGuardian secret scan, local prod-dump loader, Manila-time "today".
 
 ### v5.1.0 — June 2026
 - **Feature:** Added YTD (Year-to-Date) compliance widget to the dashboard stats row.
@@ -137,6 +161,11 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ---
 
 ## Production Deployment
+
+Order matters for releases with a migration:
+1. Back up the database.
+2. Run the release's file in `backend/migrations/` on the production database.
+3. Merge to `main`. The workflow runs the tests, then deploys.
 
 - The project includes a GitHub Actions workflow for CI/CD.
 - The backend and frontend are deployed via FTP to your server.

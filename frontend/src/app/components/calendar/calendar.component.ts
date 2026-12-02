@@ -1,446 +1,433 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RtoService } from '../../services/rto.service';
-import { MonthlyData, CalendarDay, RtoStats, YtdData } from '../../models/rto.models';
+import { AnalyticsService } from '../../core/analytics.service';
+import { ToastService } from '../../core/toast.service';
+import { STATUS_META, STATUS_ORDER, complianceTier } from '../../core/status';
+import { AttendanceStatus, CalendarDay, MonthlyData, RtoStats, YtdData } from '../../models/rto.models';
 import { AdSlotComponent, AD_SLOTS, isAdSlotConfigured } from '../ad-slot/ad-slot.component';
+import { SheetComponent } from '../sheet/sheet.component';
 
-const MONTH_NAMES = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December'
-];
-
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'];
 const APP_TIMEZONE = 'Asia/Manila';
+const RING_R = 54;
+const RING_C = 2 * Math.PI * RING_R;
 
-/**
- * Today's calendar date in APP_TIMEZONE, as a local-noon Date so that
- * getFullYear/getMonth/getDate/getDay reflect the Manila date regardless of
- * the browser's own timezone.
- */
-function appToday(): Date {
-  const [y, m, d] = new Intl.DateTimeFormat('en-CA', {
-    timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(new Date()).split('-').map(Number);
+/** Today's date (YYYY-MM-DD) in Manila, whatever the device timezone. */
+function appTodayStr(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date());
+}
+
+/** Local-noon Date for a YYYY-MM-DD string: getDay()/getDate() are then timezone-safe. */
+function dateAt(str: string): Date {
+  const [y, m, d] = str.split('-').map(Number);
   return new Date(y, m - 1, d, 12);
 }
+
+function fmt(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+const haptic = () => { try { navigator.vibrate?.(12); } catch { /* unsupported */ } };
+
+type MonthPhase = 'past' | 'current' | 'future';
 
 @Component({
   selector: 'app-calendar',
   standalone: true,
-  imports: [CommonModule, FormsModule, AdSlotComponent],
+  imports: [FormsModule, AdSlotComponent, SheetComponent],
   templateUrl: './calendar.component.html',
   styleUrls: ['./calendar.component.css'],
 })
 export class CalendarComponent implements OnInit {
-  // Re-evaluated on access so a tab left open past midnight rolls over.
-  get today(): Date {
-    return appToday();
-  }
-
-  selectedYear: number = this.today.getFullYear();
-  selectedMonth: number = this.today.getMonth() + 1; // 1-based
-
-  monthlyData: MonthlyData | null = null;
-  calendarWeeks: CalendarDay[][] = [];
-  stats: RtoStats = { expectedDays: 0, actualDays: 0, percentage: 0, approvedAbsences: 0 };
-  ytdData: YtdData = { year: 0, month: 0, ytdActualDays: 0, ytdExpectedDays: 0, ytdPercentage: 0 };
-
-  loading = false;
-  checkingIn = false;
-  loggingLeave = false;
-  savingHoliday = false;
-  errorMessage = '';
-  successMessage = '';
-  selectedDay: CalendarDay | null = null;
-  holidayNameDraft = '';
-
-  years: number[] = [];
+  readonly meta = STATUS_META;
+  readonly statusOrder = STATUS_ORDER;
+  readonly ringC = RING_C;
+  readonly weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   readonly adSlot = AD_SLOTS.dashboardBottom;
   readonly showAd = isAdSlotConfigured(this.adSlot);
-  monthNames = MONTH_NAMES;
+
+  year!: number;
+  month!: number; // 1-based
+  data: MonthlyData | null = null;
+  weeks: CalendarDay[][] = [];
+  stats: RtoStats | null = null;
+  ytd: YtdData | null = null;
+
+  loading = true;
+  loadError = false;
+  /** Date currently being saved, for per-cell / per-button spinners. */
+  busyDate: string | null = null;
+
+  selectedDay: CalendarDay | null = null;
+  holidayDraft = '';
+  holidayOpen = false;
+  savingHoliday = false;
+
+  private touchX = 0;
+  private touchY = 0;
+  private loadSeq = 0;
+
+  constructor(
+    private rto: RtoService,
+    private analytics: AnalyticsService,
+    private toast: ToastService,
+    private route: ActivatedRoute,
+    private router: Router,
+  ) {}
 
   ngOnInit(): void {
-    // Build year range: current year ± 2
-    const y = this.today.getFullYear();
-    this.years = [y - 2, y - 1, y, y + 1, y + 2];
-    this.loadData();
+    const t = dateAt(this.todayStr);
+    this.year = t.getFullYear();
+    this.month = t.getMonth() + 1;
+    this.load({ afterLoad: () => this.handleShortcut() });
   }
 
-  constructor(private rtoService: RtoService) {}
+  // ── Derived state ──────────────────────────────────────────
 
-  get currentMonthName(): string {
-    return MONTH_NAMES[this.selectedMonth - 1];
+  /** Re-evaluated on access so a tab left open past midnight rolls over. */
+  get todayStr(): string { return appTodayStr(); }
+
+  get monthName(): string { return MONTH_NAMES[this.month - 1]; }
+
+  get monthValue(): string { return `${this.year}-${String(this.month).padStart(2, '0')}`; }
+
+  get phase(): MonthPhase {
+    const cur = this.todayStr.slice(0, 7);
+    return this.monthValue < cur ? 'past' : this.monthValue > cur ? 'future' : 'current';
   }
 
-  get todayStr(): string {
-    return this.formatDate(this.today);
+  get tier() { return complianceTier(this.stats?.percentage ?? null); }
+  get ytdTier() { return complianceTier(this.ytd?.ytdPercentage ?? null); }
+
+  get ringOffset(): number {
+    const pct = Math.min(100, Math.max(0, this.stats?.percentage ?? 0));
+    return RING_C * (1 - pct / 100);
   }
 
-  get isCurrentMonth(): boolean {
-    return this.selectedYear === this.today.getFullYear() &&
-           this.selectedMonth === (this.today.getMonth() + 1);
+  get todayDate(): Date { return dateAt(this.todayStr); }
+  get todayIsWeekend(): boolean { const d = this.todayDate.getDay(); return d === 0 || d === 6; }
+  get todayIsRto(): boolean { const d = this.todayDate.getDay(); return d >= 2 && d <= 4; }
+  get todayLabel(): string {
+    return this.todayDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   }
 
-  get todayAlreadyCheckedIn(): boolean {
-    if (!this.isCurrentMonth) return false;
-    return this.calendarWeeks.some(week =>
-      week.some(day => day.isToday && day.isInOffice)
-    );
+  /** Today's cell, only available while the current month is on screen. */
+  get todayCell(): CalendarDay | null {
+    if (this.phase !== 'current') return null;
+    for (const w of this.weeks) for (const d of w) if (d.isToday) return d;
+    return null;
   }
 
-  get todayAlreadyOnLeave(): boolean {
-    if (!this.isCurrentMonth) return false;
-    return this.calendarWeeks.some(week =>
-      week.some(day => day.isToday && day.isApprovedAbsence)
-    );
-  }
-
-  get todayIsRtoDay(): boolean {
-    const dow = this.today.getDay();
-    return dow === 2 || dow === 3 || dow === 4; // Tue–Thu
-  }
-
-  onMonthChange(): void {
-    this.loadData();
-  }
-
-  prevMonth(): void {
-    if (this.selectedMonth === 1) {
-      this.selectedMonth = 12;
-      this.selectedYear--;
-    } else {
-      this.selectedMonth--;
+  get summaryLine(): string {
+    const s = this.stats;
+    if (!s) return '';
+    if (this.phase === 'future') return `${s.expectedDaysMonth} RTO days planned this month`;
+    if (this.phase === 'past') {
+      const short = Math.max(0, s.expectedDays - s.actualDays);
+      return short === 0 ? 'Month target met' : `Finished ${short} day${short === 1 ? '' : 's'} short`;
     }
-    this.loadData();
+    if (s.remainingDays === 0) return 'Month target met. Nice work!';
+    return `${s.remainingDays} more office day${s.remainingDays === 1 ? '' : 's'} to hit 100% this month`;
   }
 
-  nextMonth(): void {
-    if (this.selectedMonth === 12) {
-      this.selectedMonth = 1;
-      this.selectedYear++;
-    } else {
-      this.selectedMonth++;
+  dayAria(day: CalendarDay): string {
+    const parts = [dateAt(day.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })];
+    if (day.isHoliday) parts.push(`Holiday: ${day.holidayName}`);
+    if (day.status) parts.push(STATUS_META[day.status].label);
+    else if (day.isMissed) parts.push('Missed RTO day');
+    else if (day.isRtoDay) parts.push('RTO day');
+    return parts.join(', ');
+  }
+
+  sheetTitle(day: CalendarDay): string {
+    return dateAt(day.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  // ── Data ───────────────────────────────────────────────────
+
+  load(opts: { silent?: boolean; afterLoad?: () => void } = {}): void {
+    const seq = ++this.loadSeq;
+    const { year, month } = this;
+    if (!opts.silent) {
+      this.loading = true;
+      this.ytd = null;
     }
-    this.loadData();
-  }
+    this.loadError = false;
 
-  loadData(): void {
-    this.loading = true;
-    this.errorMessage = '';
-
-    // Reset immediately so stale values are never shown during loading
-    this.ytdData = { year: 0, month: 0, ytdActualDays: 0, ytdExpectedDays: 0, ytdPercentage: 0 };
-
-    // Capture selection at request time to guard against out-of-order responses
-    const year  = this.selectedYear;
-    const month = this.selectedMonth;
-
-    // YTD: when viewing the live current month, calculate through the last
-    // *completed* month so the widget never shows a misleadingly low %
-    // caused by zero data in an in-progress month.
-    const isLiveCurrentMonth = year  === this.today.getFullYear() &&
-                               month === (this.today.getMonth() + 1);
-    const ytdMonth = isLiveCurrentMonth && month > 1 ? month - 1 : month;
-
-    this.rtoService.getMonthlyData(year, month).subscribe({
-      next: (data) => {
-        if (year !== this.selectedYear || month !== this.selectedMonth) return;
-        this.monthlyData = data;
-        this.stats = data.stats;
-        this.calendarWeeks = this.buildCalendar(data);
+    this.rto.getMonthlyData(year, month).subscribe({
+      next: data => {
+        if (seq !== this.loadSeq) return; // a newer request superseded this one
+        this.apply(data);
         this.loading = false;
+        opts.afterLoad?.();
       },
-      error: (err) => {
-        this.errorMessage = 'Failed to load data. Make sure the backend is running.';
+      error: () => {
+        if (seq !== this.loadSeq) return;
         this.loading = false;
-        console.error(err);
+        this.loadError = true;
       },
     });
 
-    this.rtoService.getYtdData(year, ytdMonth).subscribe({
-      next: (ytd) => {
-        if (year !== this.selectedYear || month !== this.selectedMonth) return;
-        this.ytdData = ytd;
-      },
-      error: (err) => {
-        console.error('YTD load failed', err);
-        this.ytdData = { year: 0, month: 0, ytdActualDays: 0, ytdExpectedDays: 0, ytdPercentage: 0 };
-      },
+    this.rto.getYtdData(year, month).subscribe({
+      next: ytd => { if (seq === this.loadSeq) this.ytd = ytd; },
+      error: () => { if (seq === this.loadSeq) this.ytd = null; },
     });
   }
 
-  checkInToday(): void {
-    this.checkingIn = true;
-    this.successMessage = '';
-    this.errorMessage = '';
-    this.rtoService.checkIn(this.todayStr, 'IN_OFFICE').subscribe({
+  private apply(data: MonthlyData): void {
+    this.data = data;
+    this.stats = data.stats;
+    this.weeks = this.buildWeeks(data);
+    if (this.selectedDay) {
+      this.selectedDay = this.weeks.flat().find(d => d.date === this.selectedDay!.date) ?? null;
+    }
+  }
+
+  // ── Navigation ─────────────────────────────────────────────
+
+  shiftMonth(delta: number, method?: 'swipe'): void {
+    const d = new Date(this.year, this.month - 1 + delta, 1);
+    this.year = d.getFullYear();
+    this.month = d.getMonth() + 1;
+    this.analytics.track('change_month', { direction: delta < 0 ? 'prev' : 'next', ...(method ? { method } : {}) });
+    this.load();
+  }
+
+  pickMonth(value: string): void {
+    if (!/^\d{4}-\d{2}$/.test(value)) return;
+    const [y, m] = value.split('-').map(Number);
+    if (y === this.year && m === this.month) return;
+    this.year = y;
+    this.month = m;
+    this.analytics.track('change_month', { direction: 'pick' });
+    this.load();
+  }
+
+  goToday(): void {
+    const t = this.todayDate;
+    this.year = t.getFullYear();
+    this.month = t.getMonth() + 1;
+    this.analytics.track('change_month', { direction: 'today' });
+    this.load();
+  }
+
+  onTouchStart(e: TouchEvent): void {
+    this.touchX = e.changedTouches[0].clientX;
+    this.touchY = e.changedTouches[0].clientY;
+  }
+
+  onTouchEnd(e: TouchEvent): void {
+    const dx = e.changedTouches[0].clientX - this.touchX;
+    const dy = e.changedTouches[0].clientY - this.touchY;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) this.shiftMonth(dx < 0 ? 1 : -1, 'swipe');
+  }
+
+  // ── Attendance actions ─────────────────────────────────────
+
+  /** Quick action from the Today card. Tapping the active status again clears it. */
+  quickLog(status: AttendanceStatus): void {
+    const cell = this.todayCell;
+    if (!cell || this.busyDate) return;
+    if (cell.status === status) {
+      this.clearStatus(cell, 'quick');
+    } else {
+      this.setStatus(cell, status, 'quick');
+    }
+  }
+
+  setStatus(day: CalendarDay, status: AttendanceStatus, source: 'quick' | 'calendar' = 'calendar'): void {
+    if (this.busyDate) return;
+    const previous = day.status;
+    if (previous === status) return;
+
+    haptic();
+    this.patchLocal(day.date, status);
+    this.busyDate = day.date;
+
+    this.rto.setStatus(day.date, status).subscribe({
       next: () => {
-        this.successMessage = `✅ Check-in recorded for ${this.formatDisplayDate(this.today)}!`;
-        this.checkingIn = false;
-        this.loadData();
-        setTimeout(() => (this.successMessage = ''), 4000);
+        this.busyDate = null;
+        this.analytics.track('log_attendance', { status, source, day_type: day.isRtoDay ? 'rto' : 'bonus' });
+        const when = day.date === this.todayStr ? 'today' : this.shortDate(day.date);
+        this.toast.show(`${STATUS_META[status].icon} ${STATUS_META[status].label} logged for ${when}`, 'success', {
+          action: { label: 'Undo', run: () => this.revert(day.date, previous) },
+        });
+        this.load({ silent: true });
       },
-      error: (err) => {
-        this.errorMessage = 'Check-in failed. Please try again.';
-        this.checkingIn = false;
-        console.error(err);
-      },
+      error: () => this.fail('Could not save. Check your connection and try again.'),
     });
   }
 
-  logLeaveToday(): void {
-    this.loggingLeave = true;
-    this.successMessage = '';
-    this.errorMessage = '';
-    this.rtoService.checkIn(this.todayStr, 'APPROVED_ABSENCE').subscribe({
+  clearStatus(day: CalendarDay, source: 'quick' | 'calendar' = 'calendar'): void {
+    if (this.busyDate || !day.status) return;
+    const previous = day.status;
+
+    haptic();
+    this.patchLocal(day.date, null);
+    this.busyDate = day.date;
+
+    this.rto.removeAttendance(day.date).subscribe({
       next: () => {
-        this.successMessage = `🏖 Approved leave logged for ${this.formatDisplayDate(this.today)}!`;
-        this.loggingLeave = false;
-        this.loadData();
-        setTimeout(() => (this.successMessage = ''), 4000);
+        this.busyDate = null;
+        this.analytics.track('remove_attendance', { source });
+        this.toast.show('Record cleared', 'success', {
+          action: { label: 'Undo', run: () => this.revert(day.date, previous) },
+        });
+        this.load({ silent: true });
       },
-      error: (err) => {
-        this.errorMessage = 'Failed to log leave. Please try again.';
-        this.loggingLeave = false;
-        console.error(err);
-      },
+      error: () => this.fail('Could not clear the record. Try again.'),
     });
   }
 
-  /**
-   * Opens the action modal for a day cell.
-   */
-  openDayModal(day: CalendarDay): void {
-    if (!day.isCurrentMonth || day.isWeekend) return;
+  private revert(date: string, status: AttendanceStatus | null): void {
+    const req = status ? this.rto.setStatus(date, status) : this.rto.removeAttendance(date);
+    this.patchLocal(date, status);
+    req.subscribe({
+      next: () => this.load({ silent: true }),
+      error: () => this.fail('Undo failed. Please set the day again.'),
+    });
+  }
+
+  private fail(message: string): void {
+    this.busyDate = null;
+    this.toast.error(message);
+    this.load({ silent: true }); // resync with the server after an optimistic change
+  }
+
+  /** Optimistic update: reflect the change instantly, the server reload settles the stats. */
+  private patchLocal(date: string, status: AttendanceStatus | null): void {
+    if (!this.data) return;
+    const attendance = this.data.attendance.filter(a => a.date !== date);
+    if (status) attendance.push({ date, status });
+    this.apply({ ...this.data, attendance });
+  }
+
+  // ── Day sheet ──────────────────────────────────────────────
+
+  openDay(day: CalendarDay): void {
+    if (!day.isCurrentMonth) return;
     this.selectedDay = day;
-    this.holidayNameDraft = day.holidayName ?? '';
+    this.holidayDraft = day.isSharedHoliday ? '' : (day.holidayName ?? '');
+    this.holidayOpen = day.isHoliday && !day.isSharedHoliday;
   }
 
-  closeDayModal(): void {
+  closeDay(): void {
     this.selectedDay = null;
-    this.holidayNameDraft = '';
+    this.holidayOpen = false;
+    this.holidayDraft = '';
   }
 
-  setDayStatus(status: 'IN_OFFICE' | 'APPROVED_ABSENCE'): void {
-    if (!this.selectedDay) return;
+  pickStatus(status: AttendanceStatus | null): void {
     const day = this.selectedDay;
-    this.closeDayModal();
-    this.rtoService.checkIn(day.date, status).subscribe({
-      next: () => this.loadData(),
-      error: (err) => { this.errorMessage = 'Failed to update record.'; console.error(err); },
-    });
-  }
-
-  clearDay(): void {
-    if (!this.selectedDay) return;
-    const day = this.selectedDay;
-    this.closeDayModal();
-    this.rtoService.removeAttendance(day.date).subscribe({
-      next: () => this.loadData(),
-      error: (err) => { this.errorMessage = 'Failed to remove record.'; console.error(err); },
-    });
+    if (!day) return;
+    if (status === null) this.clearStatus(day);
+    else this.setStatus(day, status);
+    this.closeDay();
   }
 
   saveHoliday(): void {
-    if (!this.selectedDay) return;
-
-    const name = this.holidayNameDraft.trim();
-    if (!name) {
-      this.errorMessage = 'Holiday name is required.';
-      return;
-    }
-    if (name.length > 150) {
-      this.errorMessage = 'Holiday name must be 150 characters or fewer.';
-      return;
-    }
-
     const day = this.selectedDay;
-    this.savingHoliday = true;
-    this.successMessage = '';
-    this.errorMessage = '';
+    const name = this.holidayDraft.trim();
+    if (!day || !name || this.savingHoliday) return;
 
-    this.rtoService.saveHoliday(day.date, name).subscribe({
+    this.savingHoliday = true;
+    this.rto.saveHoliday(day.date, name.slice(0, 150)).subscribe({
       next: () => {
-        this.successMessage = `🏛 Holiday saved for ${this.getDayLabel(day)}!`;
         this.savingHoliday = false;
-        this.closeDayModal();
-        this.loadData();
-        setTimeout(() => (this.successMessage = ''), 4000);
+        this.analytics.track('save_holiday');
+        this.toast.show(`🎌 Holiday saved for ${this.shortDate(day.date)}`);
+        this.closeDay();
+        this.load({ silent: true });
       },
-      error: (err) => {
-        this.errorMessage = 'Failed to save holiday. Please try again.';
+      error: () => {
         this.savingHoliday = false;
-        console.error(err);
+        this.toast.error('Could not save the holiday. Try again.');
       },
     });
   }
 
   removeHoliday(): void {
-    if (!this.selectedDay || this.savingHoliday) return;
-
     const day = this.selectedDay;
+    if (!day || this.savingHoliday) return;
+
     this.savingHoliday = true;
-    this.successMessage = '';
-    this.errorMessage = '';
-
-    this.rtoService.removeHoliday(day.date).subscribe({
+    this.rto.removeHoliday(day.date).subscribe({
       next: () => {
-        this.successMessage = `🗑 Holiday removed for ${this.getDayLabel(day)}.`;
         this.savingHoliday = false;
-        this.closeDayModal();
-        this.loadData();
-        setTimeout(() => (this.successMessage = ''), 4000);
+        this.analytics.track('remove_holiday');
+        this.toast.show(`Holiday removed for ${this.shortDate(day.date)}`);
+        this.closeDay();
+        this.load({ silent: true });
       },
-      error: (err) => {
-        this.errorMessage = 'Failed to remove holiday. Please try again.';
+      error: () => {
         this.savingHoliday = false;
-        console.error(err);
+        this.toast.error('Could not remove the holiday. Try again.');
       },
     });
   }
 
-  getDayLabel(day: CalendarDay): string {
-    // day.date is 'YYYY-MM-DD'. Create a UTC date to avoid timezone shifts on parsing.
-    const d = new Date(day.date + 'T00:00:00.000Z');
-    return d.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-      timeZone: 'Asia/Manila',
-    });
-  }
+  // ── Helpers ────────────────────────────────────────────────
 
-  getPercentageColor(): string {
-    if (this.stats.percentage >= 90) return '#16a34a';
-    if (this.stats.percentage >= 70) return '#d97706';
-    return '#dc2626';
-  }
-
-  getPercentageLabel(): string {
-    if (this.stats.percentage >= 90) return 'On Track';
-    if (this.stats.percentage >= 70) return 'Needs Improvement';
-    return 'At Risk';
-  }
-
-  getYtdColor(): string {
-    if (this.ytdData.ytdPercentage >= 90) return '#16a34a';
-    if (this.ytdData.ytdPercentage >= 70) return '#d97706';
-    return '#dc2626';
-  }
-
-  get ytdMonthName(): string {
-    return this.ytdData.month > 0 ? MONTH_NAMES[this.ytdData.month - 1] : '';
-  }
-
-  // ────────────────────────────────────────────
-  // Calendar builder
-  // ────────────────────────────────────────────
-
-  get approvedAbsencesCount(): number {
-    return this.stats.approvedAbsences ?? 0;
-  }
-
-  private buildCalendar(data: MonthlyData): CalendarDay[][] {
-    const inOfficeSet = new Set(data.attendance.filter(a => a.status === 'IN_OFFICE').map(a => a.date));
-    const absenceSet = new Set(data.attendance.filter(a => a.status === 'APPROVED_ABSENCE').map(a => a.date));
-    const holidayMap = new Map(data.holidays.map(h => [h.date, { name: h.name, isShared: !!h.isShared }]));
-    // Expose approved absences count in stats
-    this.stats = { ...data.stats, approvedAbsences: absenceSet.size };
-
-    const year = data.year;
-    const month = data.month;
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const todayStr = this.formatDate(this.today);
-
-    // Find first Monday on or before the 1st of the month
-    const firstDay = new Date(year, month - 1, 1);
-    // getDay(): 0=Sun,1=Mon,...,6=Sat
-    // We display Mon–Fri, so start the calendar on the Monday of the week containing the 1st
-    let startOffset = firstDay.getDay(); // 0=Sun
-    // Convert to Mon-based: Mon=0, Tue=1, ... Sun=6
-    const monBasedOffset = (startOffset + 6) % 7;
-
-    const allDays: CalendarDay[] = [];
-
-    // Pad with days from previous month (Mon–Fri only in display, but we build full weeks)
-    const prevMonthDays = new Date(year, month - 1, 0).getDate();
-    for (let i = monBasedOffset - 1; i >= 0; i--) {
-      const d = prevMonthDays - i;
-      const date = new Date(year, month - 2, d, 12);
-      allDays.push(this.makeDay(date, false, todayStr, inOfficeSet, absenceSet, holidayMap));
+  /** Home-screen shortcut: /?action=checkin logs today as In Office. */
+  private handleShortcut(): void {
+    if (this.route.snapshot.queryParamMap.get('action') !== 'checkin') return;
+    this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    const cell = this.todayCell;
+    if (!cell || this.todayIsWeekend) return;
+    if (cell.status) {
+      this.toast.show(`Already logged today: ${STATUS_META[cell.status].label}`, 'info');
+    } else {
+      this.setStatus(cell, 'IN_OFFICE', 'quick');
     }
+  }
 
-    // Current month
-    for (let d = 1; d <= daysInMonth; d++) {
-      const date = new Date(year, month - 1, d, 12);
-      allDays.push(this.makeDay(date, true, todayStr, inOfficeSet, absenceSet, holidayMap));
-    }
+  private shortDate(date: string): string {
+    return dateAt(date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
 
-    // Pad end to complete last week (7-day weeks)
-    let nextD = 1;
-    while (allDays.length % 7 !== 0) {
-      const date = new Date(year, month, nextD++, 12);
-      allDays.push(this.makeDay(date, false, todayStr, inOfficeSet, absenceSet, holidayMap));
-    }
+  private buildWeeks(data: MonthlyData): CalendarDay[][] {
+    const statusByDate = new Map(data.attendance.map(a => [a.date, a.status]));
+    const holidayByDate = new Map(data.holidays.map(h => [h.date, h]));
+    const today = this.todayStr;
 
-    // Split into weeks, keeping only Mon–Fri columns
+    const first = new Date(data.year, data.month - 1, 1, 12);
+    const start = new Date(first);
+    start.setDate(1 - ((first.getDay() + 6) % 7)); // back to Monday
+    const last = new Date(data.year, data.month, 0, 12);
+
     const weeks: CalendarDay[][] = [];
-    for (let i = 0; i < allDays.length; i += 7) {
-      const week = allDays.slice(i, i + 7);
-      // Only include Mon(0)–Fri(4) positions (mon-based offset)
-      const weekdaysOnly = week.filter((_, idx) => idx < 5);
-      weeks.push(weekdaysOnly);
+    const cursor = new Date(start);
+    while (cursor <= last || cursor.getDay() !== 1) {
+      if (cursor.getDay() === 1) weeks.push([]);
+      const dow = cursor.getDay();
+      if (dow >= 1 && dow <= 5) {
+        const date = fmt(cursor);
+        const holiday = holidayByDate.get(date);
+        const status = statusByDate.get(date) ?? null;
+        const isCurrentMonth = cursor.getMonth() === data.month - 1;
+        const isRtoDay = dow >= 2 && dow <= 4;
+        const isPast = date < today;
+        weeks[weeks.length - 1].push({
+          date,
+          dayNumber: cursor.getDate(),
+          dayOfWeek: dow,
+          isCurrentMonth,
+          isToday: date === today,
+          isRtoDay,
+          status,
+          isHoliday: !!holiday,
+          holidayName: holiday?.name,
+          isSharedHoliday: !!holiday?.isShared,
+          isPast,
+          isMissed: isCurrentMonth && isRtoDay && isPast && !holiday && !status,
+        });
+      }
+      cursor.setDate(cursor.getDate() + 1);
     }
     return weeks;
-  }
-
-  private makeDay(
-    date: Date,
-    isCurrentMonth: boolean,
-    todayStr: string,
-    inOfficeSet: Set<string>,
-    absenceSet: Set<string>,
-    holidayMap: Map<string, { name: string; isShared: boolean }>
-  ): CalendarDay {
-    const dateStr = this.formatDate(date);
-    const dow = date.getDay(); // 0=Sun
-    const isWeekend = dow === 0 || dow === 6;
-    const isRtoDay = dow === 2 || dow === 3 || dow === 4; // Tue–Thu
-    const isHoliday = holidayMap.has(dateStr);
-    const holidayEntry = holidayMap.get(dateStr);
-    return {
-      date: dateStr,
-      dayNumber: date.getDate(),
-      dayOfWeek: dow,
-      isCurrentMonth,
-      isToday: dateStr === todayStr,
-      isWeekend,
-      isRtoDay,
-      isInOffice: inOfficeSet.has(dateStr),
-      isApprovedAbsence: absenceSet.has(dateStr),
-      isHoliday,
-      holidayName: holidayEntry?.name,
-      isSharedHoliday: holidayEntry?.isShared ?? false,
-      isPast: dateStr < todayStr,
-    };
-  }
-
-  // Dates here are local-noon calendar dates (grid days and appToday()), so
-  // local getters are correct. Using UTC getters shifts Manila to the
-  // previous day before 08:00.
-  private formatDate(date: Date): string {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-
-  private formatDisplayDate(date: Date): string {
-    return date.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'long',
-      day: 'numeric',
-    });
   }
 }

@@ -40,6 +40,23 @@ export class AuthService {
     this.router.navigate(['/login']);
   }
 
+  /** Called by authInterceptor when the API rejects the token (expired, or signed out by a password reset). */
+  expireSession(): void {
+    if (!this.token) return;
+    this.clearSession();
+    this.router.navigate(['/login'], { queryParams: { expired: 1 } });
+  }
+
+  /** First name for greetings. */
+  get firstName(): string {
+    return this.fullName.trim().split(/\s+/)[0] ?? '';
+  }
+
+  get initials(): string {
+    const parts = this.fullName.trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+  }
+
   get token(): string | null {
     return localStorage.getItem(TOKEN_KEY);
   }

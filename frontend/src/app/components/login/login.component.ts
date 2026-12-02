@@ -1,39 +1,49 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { AdSlotComponent, AD_SLOTS, isAdSlotConfigured } from '../ad-slot/ad-slot.component';
+import { AnalyticsService } from '../../core/analytics.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, AdSlotComponent],
+  imports: [FormsModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css'],
 })
-export class LoginComponent {
-  readonly adSlot = AD_SLOTS.loginSidebar;
-  readonly showAd = isAdSlotConfigured(this.adSlot);
+export class LoginComponent implements OnInit {
   employeeNo = '';
   password   = '';
   error      = '';
   loading    = false;
   showPass   = false;
+  expired    = false;
 
-  constructor(private auth: AuthService, private router: Router) {}
+  constructor(
+    private auth: AuthService,
+    private router: Router,
+    private route: ActivatedRoute,
+    private analytics: AnalyticsService,
+  ) {}
+
+  ngOnInit(): void {
+    this.expired = this.route.snapshot.queryParamMap.has('expired');
+  }
 
   submit(): void {
     this.error = '';
-    if (!this.employeeNo || !this.password) {
-      this.error = 'Please fill in all fields.';
+    if (!this.employeeNo.trim() || !this.password) {
+      this.error = 'Enter your employee number and password.';
       return;
     }
     this.loading = true;
-    this.auth.login({ employeeNo: this.employeeNo, password: this.password }).subscribe({
-      next: () => this.router.navigate(['/']),
+    this.auth.login({ employeeNo: this.employeeNo.trim(), password: this.password }).subscribe({
+      next: () => {
+        this.analytics.track('login', { method: 'password' });
+        this.router.navigate(['/']);
+      },
       error: err => {
-        this.error   = err.error?.error ?? 'Login failed. Please try again.';
+        this.error   = err.error?.error ?? 'Sign in failed. Please try again.';
         this.loading = false;
       },
     });

@@ -1,6 +1,8 @@
+export type AttendanceStatus = 'IN_OFFICE' | 'APPROVED_ABSENCE' | 'BUSINESS_EVENT';
+
 export interface AttendanceRecord {
   date: string;   // YYYY-MM-DD
-  status: 'IN_OFFICE' | 'APPROVED_ABSENCE';
+  status: AttendanceStatus;
 }
 
 export interface Holiday {
@@ -10,15 +12,24 @@ export interface Holiday {
 }
 
 export interface RtoStats {
+  /** Tue–Thu counted so far (to date), minus holidays and leave. */
   expectedDays: number;
+  /** Days attended (office or business event) so far. */
   actualDays: number;
-  percentage: number;
-  approvedAbsences?: number;
+  /** null when no day is in scope yet (start of month, future month). */
+  percentage: number | null;
+  /** Tue–Thu in the whole month, minus holidays and leave. */
+  expectedDaysMonth: number;
+  /** Attended days still needed to hit 100% for the whole month. */
+  remainingDays: number;
+  approvedAbsences: number;
+  businessEvents: number;
 }
 
 export interface MonthlyData {
   year: number;
   month: number;
+  today: string;
   attendance: AttendanceRecord[];
   holidays: Holiday[];
   stats: RtoStats;
@@ -29,7 +40,7 @@ export interface YtdData {
   month: number;
   ytdActualDays: number;
   ytdExpectedDays: number;
-  ytdPercentage: number;
+  ytdPercentage: number | null;
 }
 
 export interface CalendarDay {
@@ -38,14 +49,14 @@ export interface CalendarDay {
   dayOfWeek: number;     // 0=Sun … 6=Sat
   isCurrentMonth: boolean;
   isToday: boolean;
-  isWeekend: boolean;
   isRtoDay: boolean;     // Tue–Thu
-  isInOffice: boolean;
-  isApprovedAbsence: boolean;
+  status: AttendanceStatus | null;
   isHoliday: boolean;
   holidayName?: string;
   isSharedHoliday?: boolean;
   isPast: boolean;
+  /** Past Tue–Thu with no record and no holiday: counts against compliance. */
+  isMissed: boolean;
 }
 
 export interface AuthResponse {
