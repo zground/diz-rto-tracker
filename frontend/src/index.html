@@ -4,16 +4,34 @@
   <meta charset="utf-8" />
   <title>RTO Tracker</title>
   <base href="/" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Personal Return-to-Office (RTO) compliance tracker. Log daily attendance, view compliance stats, and track your RTO progress. Not affiliated with any company." />
-  <meta name="keywords" content="RTO, Return to Office, Attendance, Tracker, Compliance, Personal, Dashboard" />
-  <meta name="author" content="dizweb creative solutions" />
-  <link rel="icon" type="image/svg+xml" href="assets/calendar-svgrepo-com.svg" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4616923792569310"
-     crossorigin="anonymous"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Personal Return-to-Office (RTO) compliance tracker. Log office days, business events and leave, and see your compliance at a glance. Not affiliated with any company." />
+  <meta name="author" content="Dizweb Creative Solutions" />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0F172A" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="RTO Tracker" />
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+
+  <!-- Third-party scripts (GA4, AdSense) are injected at runtime only when
+       configured and, for analytics, only after consent. Nothing blocks first paint. -->
+  <style>
+    /* Inline boot screen: paints instantly in the brand colour, removed by Angular on bootstrap. */
+    html, body { margin: 0; background: #0F172A; }
+    .boot { position: fixed; inset: 0; display: grid; place-items: center; }
+    .boot img { width: 72px; height: 72px; animation: boot 1.2s ease-in-out infinite alternate; }
+    @keyframes boot { from { opacity: .55; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
+  </style>
 </head>
 <body>
-  <app-root></app-root>
+  <app-root><div class="boot"><img src="assets/icons/icon.svg" alt="" /></div></app-root>
+  <noscript>RTO Tracker needs JavaScript enabled.</noscript>
 </body>
 </html>

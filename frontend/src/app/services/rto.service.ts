@@ -1,71 +1,43 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { MonthlyData, Holiday, YtdData } from '../models/rto.models';
-import { AuthService } from './auth.service';
+import { AttendanceStatus, Holiday, MonthlyData, YtdData } from '../models/rto.models';
 
+/** API client. The Authorization header is added by authInterceptor. */
 @Injectable({ providedIn: 'root' })
 export class RtoService {
-  private api = environment.apiUrl;
+  private readonly api = environment.apiUrl;
 
-  constructor(private http: HttpClient, private auth: AuthService) {}
-
-  private get headers(): HttpHeaders {
-    return new HttpHeaders({ Authorization: `Bearer ${this.auth.token}` });
-  }
+  constructor(private http: HttpClient) {}
 
   getMonthlyData(year: number, month: number): Observable<MonthlyData> {
-    return this.http.get<MonthlyData>(
-      `${this.api}/attendance?year=${year}&month=${month}`,
-      { headers: this.headers }
-    );
+    return this.http.get<MonthlyData>(`${this.api}/attendance`, { params: new HttpParams({ fromObject: { year, month } }) });
   }
 
   getYtdData(year: number, month: number): Observable<YtdData> {
-    return this.http.get<YtdData>(
-      `${this.api}/attendance/ytd?year=${year}&month=${month}`,
-      { headers: this.headers }
-    );
+    return this.http.get<YtdData>(`${this.api}/attendance/ytd`, { params: new HttpParams({ fromObject: { year, month } }) });
   }
 
-  checkIn(date?: string, status: 'IN_OFFICE' | 'APPROVED_ABSENCE' = 'IN_OFFICE'): Observable<{ success: boolean; date: string; status: string }> {
-    const body: Record<string, string> = { status };
-    if (date) body['date'] = date;
-    return this.http.post<{ success: boolean; date: string; status: string }>(
-      `${this.api}/attendance/checkin`,
-      body,
-      { headers: this.headers }
-    );
-  }
-
-  saveHoliday(date: string, name: string): Observable<{ success: boolean; date: string; name: string }> {
-    return this.http.post<{ success: boolean; date: string; name: string }>(
-      `${this.api}/holidays`,
-      { date, name },
-      { headers: this.headers }
-    );
-  }
-
-  removeHoliday(date: string): Observable<{ success: boolean; date: string }> {
-    return this.http.delete<{ success: boolean; date: string }>(
-      `${this.api}/holidays/${date}`,
-      { headers: this.headers }
+  setStatus(date: string, status: AttendanceStatus): Observable<{ success: boolean; date: string; status: AttendanceStatus }> {
+    return this.http.post<{ success: boolean; date: string; status: AttendanceStatus }>(
+      `${this.api}/attendance/checkin`, { date, status }
     );
   }
 
   removeAttendance(date: string): Observable<{ success: boolean; date: string }> {
-    return this.http.delete<{ success: boolean; date: string }>(
-      `${this.api}/attendance/${date}`,
-      { headers: this.headers }
-    );
+    return this.http.delete<{ success: boolean; date: string }>(`${this.api}/attendance/${date}`);
+  }
+
+  saveHoliday(date: string, name: string): Observable<{ success: boolean; date: string; name: string }> {
+    return this.http.post<{ success: boolean; date: string; name: string }>(`${this.api}/holidays`, { date, name });
+  }
+
+  removeHoliday(date: string): Observable<{ success: boolean; date: string }> {
+    return this.http.delete<{ success: boolean; date: string }>(`${this.api}/holidays/${date}`);
   }
 
   getHolidays(year: number): Observable<Holiday[]> {
-    return this.http.get<Holiday[]>(
-      `${this.api}/holidays?year=${year}`,
-      { headers: this.headers }
-    );
+    return this.http.get<Holiday[]>(`${this.api}/holidays`, { params: new HttpParams({ fromObject: { year } }) });
   }
 }
-

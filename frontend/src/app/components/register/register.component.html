@@ -1,82 +1,49 @@
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="auth-brand">
-      <span class="brand-icon">🏢</span>
-      <h1>RTO Tracker</h1>
-      <p>Return-To-Office Compliance</p>
-    </div>
+<div class="auth">
+  <section class="auth-brand">
+    <div class="auth-logo"><img src="assets/icons/icon.svg" alt="" /><span>RTO Tracker</span></div>
+    <p class="auth-tagline">Your office days, <em>sorted</em> in one tap.</p>
+  </section>
 
-    <h2 class="auth-title">Create Account</h2>
+  <section class="auth-panel">
+    <div class="auth-card">
+      <h1>Create your account</h1>
+      <p class="auth-sub">Takes 30 seconds. Your data stays private to you.</p>
 
-    <div class="alert alert-error" *ngIf="error">{{ error }}</div>
+      @if (error) { <div class="alert alert-error" role="alert">{{ error }}</div> }
 
-    <form (ngSubmit)="submit()" #f="ngForm" novalidate>
-      <div class="form-group">
-        <label for="fullName">Full Name</label>
-        <input
-          id="fullName"
-          type="text"
-          [(ngModel)]="fullName"
-          name="fullName"
-          placeholder="e.g. Juan dela Cruz"
-          autocomplete="name"
-          required
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="empNo">Employee Number</label>
-        <input
-          id="empNo"
-          type="text"
-          [(ngModel)]="employeeNo"
-          name="employeeNo"
-          placeholder="e.g. 383949"
-          autocomplete="username"
-          required
-        />
-      </div>
-
-      <div class="form-group">
-        <label for="email">Personal Email</label>
-        <input
-          id="email"
-          type="email"
-          [(ngModel)]="email"
-          name="email"
-          placeholder="you@gmail.com"
-          autocomplete="email"
-          required
-        />
-        <span class="field-hint">Used only for password recovery</span>
-      </div>
-
-      <div class="form-group">
-        <label for="pass">Password</label>
-        <div class="input-wrap">
-          <input
-            id="pass"
-            [type]="showPass ? 'text' : 'password'"
-            [(ngModel)]="password"
-            name="password"
-            placeholder="At least 8 characters"
-            autocomplete="new-password"
-            required
-          />
-          <button type="button" class="toggle-pass" (click)="showPass = !showPass">
-            {{ showPass ? 'Hide' : 'Show' }}
-          </button>
+      <form (ngSubmit)="submit()" novalidate>
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <input id="fullName" class="input" type="text" autocomplete="name" maxlength="100"
+                 [(ngModel)]="fullName" name="fullName" placeholder="e.g. Juan dela Cruz" required />
         </div>
-      </div>
+        <div class="field">
+          <label for="empNo">Employee number</label>
+          <input id="empNo" class="input" type="text" autocomplete="username" autocapitalize="off" maxlength="50"
+                 [(ngModel)]="employeeNo" name="employeeNo" placeholder="e.g. 383949" required />
+        </div>
+        <div class="field">
+          <label for="email">Personal email</label>
+          <input id="email" class="input" type="email" inputmode="email" autocomplete="email" maxlength="150"
+                 [(ngModel)]="email" name="email" placeholder="you@gmail.com" required />
+          <span class="hint">Only used to reset your password.</span>
+        </div>
+        <div class="field">
+          <label for="pass">Password</label>
+          <div class="pass-wrap">
+            <input id="pass" class="input" [type]="showPass ? 'text' : 'password'" autocomplete="new-password" maxlength="72"
+                   [(ngModel)]="password" name="password" placeholder="At least 8 characters" required />
+            <button type="button" class="pass-toggle" (click)="showPass = !showPass" [attr.aria-pressed]="showPass">
+              {{ showPass ? 'Hide' : 'Show' }}
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="loading">
+          @if (loading) { <span class="spinner"></span> Creating account… } @else { Create account }
+        </button>
+      </form>
 
-      <button type="submit" class="btn-primary" [disabled]="loading">
-        <span *ngIf="loading">Creating account…</span>
-        <span *ngIf="!loading">Create Account</span>
-      </button>
-    </form>
-
-    <p class="auth-switch">
-      Already have an account? <a routerLink="/login">Sign in</a>
-    </p>
-  </div>
+      <p class="auth-switch">Already registered? <a routerLink="/login">Sign in</a></p>
+    </div>
+  </section>
 </div>

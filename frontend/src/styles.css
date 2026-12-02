@@ -1,32 +1,158 @@
-/* Global Styles */
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: 'Inter', sans-serif;
-  background: #f0f4f8;
-  color: #1a202c;
-  min-height: 100vh;
-}
+/* ─────────────────────────────────────────────────────────────
+   RTO Tracker design system
+   Brand: slate #0F172A + Dizweb orange #F26522. System font stack
+   (no web font request = faster LCP, native app feel).
+   ───────────────────────────────────────────────────────────── */
 
 :root {
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --green: #16a34a;
-  --green-light: #dcfce7;
-  --green-text: #15803d;
-  --blue: #1d4ed8;
-  --blue-light: #dbeafe;
-  --blue-text: #1e40af;
-  --gray-100: #f3f4f6;
-  --gray-200: #e5e7eb;
-  --gray-300: #d1d5db;
-  --gray-500: #6b7280;
-  --gray-700: #374151;
-  --white: #ffffff;
-  --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  color-scheme: light;
+
+  --brand: #F26522;
+  --brand-strong: #D9541A;
+  --brand-soft: #FFF1E8;
+  --slate: #0F172A;
+  --slate-2: #1E293B;
+
+  --bg: #F1F5F9;
+  --surface: #FFFFFF;
+  --surface-2: #F8FAFC;
+  --ink: #0F172A;
+  --ink-2: #334155;
+  --muted: #64748B;
+  --line: #E2E8F0;
+
+  /* Status colours: solid / soft fill / text on soft */
+  --office: #16A34A;   --office-soft: #DCFCE7;   --office-ink: #166534;
+  --event: #7C3AED;    --event-soft: #EDE9FE;    --event-ink: #5B21B6;
+  --leave: #2563EB;    --leave-soft: #DBEAFE;    --leave-ink: #1E40AF;
+  --holiday: #E11D48;  --holiday-soft: #FFE4E6;  --holiday-ink: #9F1239;
+  --ok: #16A34A;
+  --warn: #D97706;
+  --risk: #DC2626;
+
+  --radius-sm: 10px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, .06);
+  --shadow: 0 1px 3px rgba(15, 23, 42, .06), 0 8px 24px -12px rgba(15, 23, 42, .18);
+  --shadow-lg: 0 24px 48px -16px rgba(15, 23, 42, .35);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --brand-soft: rgba(242, 101, 34, .16);
+    --bg: #0B1120;
+    --surface: #111A2E;
+    --surface-2: #17223A;
+    --ink: #E2E8F0;
+    --ink-2: #CBD5E1;
+    --muted: #94A3B8;
+    --line: #22304A;
+    --office-soft: rgba(22, 163, 74, .18);   --office-ink: #86EFAC;
+    --event-soft: rgba(124, 58, 237, .22);   --event-ink: #C4B5FD;
+    --leave-soft: rgba(37, 99, 235, .22);    --leave-ink: #93C5FD;
+    --holiday-soft: rgba(225, 29, 72, .2);   --holiday-ink: #FDA4AF;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -12px rgba(0, 0, 0, .6);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+  background: var(--bg);
+  color: var(--ink);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+button:disabled { cursor: not-allowed; }
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 55%, transparent); outline-offset: 2px; border-radius: 6px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ── Shared building blocks ─────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 0 20px;
+  border-radius: 14px; font-weight: 650; font-size: 15px;
+  transition: transform .12s var(--ease), background-color .2s, box-shadow .2s, opacity .2s;
+  user-select: none;
+}
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn:disabled { opacity: .55; }
+.btn-primary { background: var(--brand); color: #fff; box-shadow: 0 6px 16px -6px rgba(242, 101, 34, .6); }
+.btn-primary:hover:not(:disabled) { background: var(--brand-strong); }
+.btn-ghost { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
+.btn-block { width: 100%; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; line-height: 1.4;
+  background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line);
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.input {
+  width: 100%; min-height: 50px; padding: 0 14px;
+  border: 1.5px solid var(--line); border-radius: 14px;
+  background: var(--surface); font-size: 16px; /* 16px stops iOS zoom-on-focus */
+  transition: border-color .15s, box-shadow .15s;
+}
+.input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.hint { font-size: 12px; color: var(--muted); }
+
+.alert {
+  padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 500;
+}
+.alert-error { background: var(--holiday-soft); color: var(--holiday-ink); }
+.alert-success { background: var(--office-soft); color: var(--office-ink); }
+.alert-info { background: var(--leave-soft); color: var(--leave-ink); }
+
+.spinner {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid currentColor; border-right-color: transparent;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite;
+  border-radius: 12px;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

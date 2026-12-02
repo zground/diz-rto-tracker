@@ -1,255 +1,251 @@
-<div class="calendar-page">
+<div class="dash">
 
-  <!-- Stats Cards Row -->
-  <div class="stats-row" *ngIf="monthlyData">
-    <div class="stat-card stat-percentage">
-      <div class="stat-value" [style.color]="getPercentageColor()">{{ stats.percentage }}%</div>
-      <div class="stat-label">{{ currentMonthName }} Compliance</div>
-      <div class="stat-badge" [style.background]="getPercentageColor()">{{ getPercentageLabel() }}</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value blue">{{ stats.actualDays }}</div>
-      <div class="stat-label">Days In Office</div>
-      <div class="stat-sub">Actual this month</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value gray">{{ stats.expectedDays }}</div>
-      <div class="stat-label">Expected Days</div>
-      <div class="stat-sub">Tue–Thu (excl. holidays &amp; leaves)</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value" [style.color]="stats.expectedDays - stats.actualDays > 0 ? '#dc2626' : '#16a34a'">
-        {{ stats.expectedDays - stats.actualDays }}
-      </div>
-      <div class="stat-label">Days Remaining</div>
-      <div class="stat-sub">To meet 100% target</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value" style="color:#1d4ed8">{{ approvedAbsencesCount }}</div>
-      <div class="stat-label">Approved Leaves</div>
-      <div class="stat-sub">Logged this month</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-value" [style.color]="getYtdColor()">{{ ytdData.ytdPercentage }}%</div>
-      <div class="stat-label">YTD</div>
-      <div class="stat-sub">{{ ytdData.month > 0 ? 'Jan\u2013' + ytdMonthName + ' compliance' : 'Loading\u2026' }}</div>
-    </div>
-  </div>
-
-  <!-- Main Card -->
-  <div class="card">
-
-    <!-- Header: Month Nav + Check-in Button -->
-    <div class="card-header">
-      <div class="month-nav">
-        <button class="nav-btn" (click)="prevMonth()" title="Previous month">&#8249;</button>
-        <div class="month-select-group">
-          <select class="month-select" [(ngModel)]="selectedMonth" (ngModelChange)="onMonthChange()">
-            <option *ngFor="let name of monthNames; let i = index" [value]="i + 1">{{ name }}</option>
-          </select>
-          <select class="year-select" [(ngModel)]="selectedYear" (ngModelChange)="onMonthChange()">
-            <option *ngFor="let y of years" [value]="y">{{ y }}</option>
-          </select>
+  <!-- ── Summary (hero) ─────────────────────────────── -->
+  <section class="hero" aria-labelledby="hero-title">
+    @if (stats && !loading) {
+      <div class="hero-top">
+        <div class="ring" [style.--tone]="tier.color">
+          <svg viewBox="0 0 128 128" aria-hidden="true">
+            <circle class="ring-track" cx="64" cy="64" r="54" />
+            <circle class="ring-fill" cx="64" cy="64" r="54"
+                    [attr.stroke-dasharray]="ringC" [attr.stroke-dashoffset]="ringOffset" />
+          </svg>
+          <div class="ring-label">
+            <strong>{{ stats.percentage === null ? '—' : stats.percentage + '%' }}</strong>
+            <span>to date</span>
+          </div>
         </div>
-        <button class="nav-btn" (click)="nextMonth()" title="Next month">&#8250;</button>
-      </div>
-
-      <div class="checkin-area">
-        <button
-          class="checkin-btn"
-          (click)="checkInToday()"
-          [disabled]="checkingIn || todayAlreadyCheckedIn || todayAlreadyOnLeave || !isCurrentMonth"
-          [class.checked-in]="todayAlreadyCheckedIn && isCurrentMonth"
-        >
-          <span *ngIf="checkingIn">Checking in…</span>
-          <span *ngIf="!checkingIn && todayAlreadyCheckedIn && isCurrentMonth">✅ Checked In Today</span>
-          <span *ngIf="!checkingIn && !(todayAlreadyCheckedIn && isCurrentMonth) && !todayAlreadyOnLeave">📍 I'm In The Office Today</span>
-          <span *ngIf="!checkingIn && todayAlreadyOnLeave && isCurrentMonth">🏖 On Approved Leave</span>
-        </button>
-        <button
-          class="leave-btn"
-          (click)="logLeaveToday()"
-          [disabled]="loggingLeave || todayAlreadyOnLeave || todayAlreadyCheckedIn || !isCurrentMonth"
-          [class.leave-taken]="todayAlreadyOnLeave && isCurrentMonth"
-          [title]="todayIsRtoDay ? 'Approved leave on Tue–Thu is credited toward RTO' : 'Leave on Mon/Fri does not affect RTO'"
-        >
-          <span *ngIf="loggingLeave">Logging leave…</span>
-          <span *ngIf="!loggingLeave && todayAlreadyOnLeave && isCurrentMonth">✅ Leave Logged</span>
-          <span *ngIf="!loggingLeave && !(todayAlreadyOnLeave && isCurrentMonth)">📅 Log Approved Leave Today</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Alerts -->
-    <div class="alert alert-success" *ngIf="successMessage">{{ successMessage }}</div>
-    <div class="alert alert-error" *ngIf="errorMessage">{{ errorMessage }}</div>
-
-    <!-- Loading Spinner -->
-    <div class="loading-overlay" *ngIf="loading">
-      <div class="spinner"></div>
-    </div>
-
-    <!-- Calendar Grid -->
-    <div class="calendar-grid" *ngIf="!loading">
-      <!-- Day headers -->
-      <div class="day-header">Mon</div>
-      <div class="day-header">Tue</div>
-      <div class="day-header">Wed</div>
-      <div class="day-header">Thu</div>
-      <div class="day-header">Fri</div>
-
-      <!-- Weeks -->
-      <ng-container *ngFor="let week of calendarWeeks">
-        <div
-          *ngFor="let day of week"
-          class="day-cell"
-          [class.other-month]="!day.isCurrentMonth"
-          [class.in-office]="day.isInOffice && !day.isHoliday"
-          [class.approved-absence]="day.isApprovedAbsence && !day.isHoliday"
-          [class.holiday]="day.isHoliday"
-          [class.today]="day.isToday"
-          [class.rto-day]="day.isRtoDay && day.isCurrentMonth && !day.isHoliday && !day.isInOffice && !day.isApprovedAbsence"
-          [class.non-rto-day]="!day.isRtoDay && day.isCurrentMonth && !day.isInOffice && !day.isApprovedAbsence"
-          [class.clickable]="day.isCurrentMonth && !day.isWeekend"
-          [title]="day.isCurrentMonth && !day.isWeekend ? (day.isHoliday ? 'Click to manage holiday' : 'Click to log attendance or leave') : ''"
-          (click)="openDayModal(day)"
-        >
-          <span class="day-number">{{ day.dayNumber }}</span>
-          <span class="day-indicator" *ngIf="day.isInOffice && !day.isHoliday">✓</span>
-          <span class="day-indicator" *ngIf="day.isApprovedAbsence && !day.isHoliday && day.isRtoDay">🏖</span>
-          <span class="day-indicator" *ngIf="day.isApprovedAbsence && !day.isHoliday && !day.isRtoDay">📅</span>
-          <span class="holiday-label" *ngIf="day.isHoliday">{{ day.holidayName }}</span>
-          <span class="today-dot" *ngIf="day.isToday"></span>
+        <div class="hero-copy">
+          <p class="eyebrow">{{ monthName }} {{ year }}</p>
+          <h1 id="hero-title">
+            <span class="tier-dot" [style.background]="tier.color"></span>{{ phase === 'future' ? 'Upcoming month' : tier.label }}
+          </h1>
+          <p class="hero-sub">{{ summaryLine }}</p>
         </div>
-      </ng-container>
+      </div>
+
+      <dl class="hero-stats">
+        <div><dt>Attended</dt><dd>{{ stats.actualDays }}<small>/{{ stats.expectedDays }}</small></dd></div>
+        <div><dt>Target</dt><dd>{{ stats.expectedDaysMonth }}</dd></div>
+        <div><dt>Events</dt><dd class="t-event">{{ stats.businessEvents }}</dd></div>
+        <div><dt>Leaves</dt><dd class="t-leave">{{ stats.approvedAbsences }}</dd></div>
+      </dl>
+
+      <div class="ytd">
+        <span>Year to date</span>
+        @if (ytd) {
+          <strong [style.color]="ytdTier.color">{{ ytd.ytdPercentage === null ? '—' : ytd.ytdPercentage + '%' }}</strong>
+          <small>{{ ytd.ytdActualDays }} of {{ ytd.ytdExpectedDays }} days · Jan–{{ monthName.slice(0, 3) }}</small>
+        } @else {
+          <span class="skeleton sk-inline"></span>
+        }
+      </div>
+    } @else if (loadError) {
+      <div class="hero-error">
+        <p>Couldn't load your data.</p>
+        <button type="button" class="btn btn-primary" (click)="load()">Try again</button>
+      </div>
+    } @else {
+      <div class="hero-top" aria-busy="true">
+        <div class="skeleton sk-ring"></div>
+        <div class="hero-copy">
+          <div class="skeleton sk-line" style="width:40%"></div>
+          <div class="skeleton sk-line sk-lg" style="width:70%"></div>
+          <div class="skeleton sk-line" style="width:85%"></div>
+        </div>
+      </div>
+      <div class="skeleton sk-stats"></div>
+    }
+  </section>
+
+  <div class="cols">
+    <div class="col-main">
+
+      <!-- ── Today quick actions ─────────────────────── -->
+      <section class="card today" aria-labelledby="today-title">
+        <div class="today-head">
+          <div>
+            <p class="eyebrow eyebrow--muted">Today</p>
+            <h2 id="today-title">{{ todayLabel }}</h2>
+          </div>
+          @if (todayIsWeekend) {
+            <span class="chip">Weekend</span>
+          } @else if (todayIsRto) {
+            <span class="chip chip--brand">RTO day</span>
+          } @else {
+            <span class="chip">Bonus day</span>
+          }
+        </div>
+
+        @if (phase !== 'current') {
+          <button type="button" class="btn btn-ghost btn-block" (click)="goToday()">Jump to this month</button>
+        } @else if (todayIsWeekend) {
+          <p class="today-note">No RTO tracking on weekends. Enjoy your rest. 👋</p>
+        } @else if (todayCell?.isHoliday && !todayCell?.status) {
+          <p class="today-note">🎌 {{ todayCell?.holidayName }}. Not counted toward RTO.</p>
+        } @else if (todayCell) {
+          <div class="quick" role="group" aria-label="Log today">
+            @for (s of statusOrder; track s) {
+              <button type="button" class="quick-btn tone-{{ meta[s].tone }}"
+                      [class.is-active]="todayCell.status === s"
+                      [attr.aria-pressed]="todayCell.status === s"
+                      [disabled]="busyDate === todayCell.date"
+                      (click)="quickLog(s)">
+                <span class="quick-ico" aria-hidden="true">
+                  @if (busyDate === todayCell.date && todayCell.status === s) { <span class="spinner"></span> }
+                  @else { {{ todayCell.status === s ? '✓' : meta[s].icon }} }
+                </span>
+                <span class="quick-label">{{ meta[s].label }}</span>
+              </button>
+            }
+          </div>
+          <p class="today-note">
+            @if (todayCell.status) { Tap again to clear. {{ meta[todayCell.status].describe(todayCell.isRtoDay) }}. }
+            @else { Where are you working today? }
+          </p>
+        } @else {
+          <div class="skeleton sk-quick"></div>
+        }
+      </section>
+
+      <!-- ── Calendar ────────────────────────────────── -->
+      <section class="card cal" aria-labelledby="cal-title">
+        <div class="cal-head">
+          <button type="button" class="icon-btn" (click)="shiftMonth(-1)" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <label class="month-pick">
+            <h2 id="cal-title">{{ monthName }} <span>{{ year }}</span></h2>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <input type="month" [value]="monthValue" (change)="pickMonth($any($event.target).value)" aria-label="Choose month" />
+          </label>
+          <button type="button" class="icon-btn" (click)="shiftMonth(1)" aria-label="Next month">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+        @if (phase !== 'current') {
+          <button type="button" class="today-link" (click)="goToday()">Back to today</button>
+        }
+
+        <div class="grid" (touchstart)="onTouchStart($event)" (touchend)="onTouchEnd($event)">
+          @for (w of weekdayLabels; track w; let i = $index) {
+            <div class="dow" [class.dow--rto]="i >= 1 && i <= 3">{{ w }}</div>
+          }
+
+          @if (loading) {
+            @for (n of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]; track n) {
+              <div class="skeleton sk-cell"></div>
+            }
+          } @else {
+            @for (week of weeks; track $index) {
+              @for (day of week; track day.date) {
+                <button type="button" class="day"
+                        [class.out]="!day.isCurrentMonth"
+                        [class.is-today]="day.isToday"
+                        [class.is-rto]="day.isRtoDay"
+                        [class.is-missed]="day.isMissed"
+                        [class.is-holiday]="day.isHoliday"
+                        [class.is-future]="!day.isPast && !day.isToday"
+                        [class]="day.status ? 'day tone-' + meta[day.status].tone : 'day'"
+                        [class.is-busy]="busyDate === day.date"
+                        [disabled]="!day.isCurrentMonth"
+                        [attr.aria-label]="dayAria(day)"
+                        (click)="openDay(day)">
+                  <span class="day-num">{{ day.dayNumber }}</span>
+                  @if (day.status) {
+                    <span class="day-ico" aria-hidden="true">{{ meta[day.status].icon }}</span>
+                  } @else if (day.isHoliday) {
+                    <span class="day-ico" aria-hidden="true">🎌</span>
+                  } @else if (day.isMissed) {
+                    <span class="day-dot" aria-hidden="true"></span>
+                  }
+                  @if (day.isHoliday) { <span class="day-hol">{{ day.holidayName }}</span> }
+                </button>
+              }
+            }
+          }
+        </div>
+
+        <ul class="legend" aria-label="Legend">
+          <li><i class="sw sw-office"></i>Office</li>
+          <li><i class="sw sw-event"></i>Business event</li>
+          <li><i class="sw sw-leave"></i>Leave</li>
+          <li><i class="sw sw-holiday"></i>Holiday</li>
+          <li><i class="sw sw-missed"></i>Missed</li>
+          <li><i class="sw sw-rto"></i>RTO day</li>
+        </ul>
+        <p class="swipe-hint">Tap a day to log it. Swipe to change month.</p>
+      </section>
     </div>
 
-    <!-- Legend -->
-    <div class="legend">
-      <div class="legend-item">
-        <div class="legend-swatch green"></div>
-        <span>In Office</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-swatch blue"></div>
-        <span>Approved Leave (Tue–Thu = credited)</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-swatch blue-light"></div>
-        <span>Approved Leave (Mon/Fri = no RTO impact)</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-swatch amber"></div>
-        <span>Public Holiday</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-swatch rto"></div>
-        <span>Expected RTO Day (Tue–Thu)</span>
-      </div>
-      <div class="legend-item">
-        <div class="legend-swatch white"></div>
-        <span>No Record (Mon/Fri)</span>
-      </div>
-    </div>
+    <aside class="col-side">
+      <details class="card how">
+        <summary>How compliance is calculated</summary>
+        <ul>
+          <li><strong>Expected days</strong> are Tue, Wed and Thu, minus holidays and approved leave.</li>
+          <li><strong>Attended</strong> is any weekday logged as 🏢 In Office or 💼 Business Event. Mon/Fri attendance is a bonus.</li>
+          <li><strong>To date:</strong> only days that have passed count, plus today once you log it. Future days never lower your %.</li>
+          <li><strong>🌴 Leave</strong> on Tue–Thu is excused. On Mon/Fri it's recorded with no RTO impact.</li>
+          <li>A red dot marks a past RTO day with no record.</li>
+        </ul>
+      </details>
 
-    <!-- Notes -->
-    <div class="notes">
-      <strong>Notes:</strong>
-      <ul>
-        <li><u>In-office presence %</u>: Actual in-office days ÷ expected in-office days (Tue–Thu only, excl. holidays &amp; approved leaves).</li>
-        <li><u>Click any weekday</u> to open the action menu and choose <strong>In Office</strong> or <strong>Approved Leave</strong>.</li>
-        <li><u>Approved leave on Tue–Thu</u> is credited — it reduces expected days and does NOT hurt your RTO %.</li>
-        <li><u>Approved leave on Mon/Fri</u> is shown but has no RTO impact.</li>
-      </ul>
-    </div>
+      @if (showAd) {
+        <div class="card ad"><app-ad-slot [slot]="adSlot" format="rectangle" [minHeight]="250"></app-ad-slot></div>
+      }
+    </aside>
   </div>
-
-  <!-- Below the fold, away from check-in / day controls (AdSense accidental-click policy) -->
-  <app-ad-slot *ngIf="showAd" [slot]="adSlot" format="horizontal" [minHeight]="100"></app-ad-slot>
 </div>
 
-<!-- Day Action Modal -->
-<div class="modal-overlay" *ngIf="selectedDay" (click)="closeDayModal()">
-  <div class="modal" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <div class="modal-date-label">{{ getDayLabel(selectedDay) }}</div>
-      <button class="modal-close" (click)="closeDayModal()">&#x2715;</button>
+<!-- ── Day sheet ─────────────────────────────────────── -->
+@if (selectedDay; as day) {
+  <app-sheet [title]="sheetTitle(day)" [eyebrow]="day.isRtoDay ? 'RTO day' : 'Bonus day (Mon/Fri)'" (closed)="closeDay()">
+    @if (day.isSharedHoliday) {
+      <p class="alert alert-info sheet-note">🎌 Public holiday: {{ day.holidayName }}. Not counted toward RTO.</p>
+    }
+
+    <div class="options" role="radiogroup" aria-label="Status for this day">
+      @for (s of statusOrder; track s) {
+        <button type="button" role="radio" class="option tone-{{ meta[s].tone }}"
+                [class.is-active]="day.status === s" [attr.aria-checked]="day.status === s"
+                (click)="pickStatus(s)">
+          <span class="option-ico" aria-hidden="true">{{ meta[s].icon }}</span>
+          <span class="option-text">
+            <strong>{{ meta[s].label }}</strong>
+            <small>{{ meta[s].describe(day.isRtoDay) }}</small>
+          </span>
+          <span class="option-check" aria-hidden="true"></span>
+        </button>
+      }
+      @if (day.status) {
+        <button type="button" class="option option--clear" (click)="pickStatus(null)">
+          <span class="option-ico" aria-hidden="true">✕</span>
+          <span class="option-text"><strong>Clear record</strong><small>Remove the entry for this day</small></span>
+        </button>
+      }
     </div>
 
-    <div class="modal-status" *ngIf="selectedDay.isInOffice">
-      <span class="status-badge in-office">✓ Currently: In Office</span>
-    </div>
-    <div class="modal-status" *ngIf="selectedDay.isApprovedAbsence">
-      <span class="status-badge approved-leave">
-        {{ selectedDay.isRtoDay ? '🏖 Currently: Approved Leave (credited)' : '📅 Currently: Approved Leave (no RTO impact)' }}
-      </span>
-    </div>
-    <div class="modal-status" *ngIf="selectedDay.isHoliday">
-      <span class="status-badge holiday">
-        🏛 Currently: Holiday - {{ selectedDay.holidayName }}
-      </span>
-    </div>
-    <div class="modal-status" *ngIf="!selectedDay.isInOffice && !selectedDay.isApprovedAbsence && !selectedDay.isHoliday">
-      <span class="status-badge empty">○ No record for this day</span>
-    </div>
-
-    <div class="holiday-entry" *ngIf="selectedDay && !selectedDay.isSharedHoliday">
-      <label class="holiday-entry-label" for="holidayName">Holiday name</label>
-      <input
-        id="holidayName"
-        class="holiday-input"
-        type="text"
-        [(ngModel)]="holidayNameDraft"
-        placeholder="e.g. Labor Day"
-        maxlength="150"
-      />
-      <div class="holiday-entry-hint">
-        Save a manual holiday entry for this date. The note is used as the holiday name.
+    @if (!day.isSharedHoliday) {
+      <div class="holiday">
+        @if (!holidayOpen) {
+          <button type="button" class="holiday-toggle" (click)="holidayOpen = true">🎌 Mark as a holiday</button>
+        } @else {
+          <div class="field">
+            <label for="holidayName">Holiday name</label>
+            <input id="holidayName" class="input" type="text" maxlength="150" placeholder="e.g. Company foundation day"
+                   [(ngModel)]="holidayDraft" (keydown.enter)="saveHoliday()" />
+            <span class="hint">Holidays are removed from your expected days.</span>
+          </div>
+          <div class="holiday-actions">
+            @if (day.isHoliday) {
+              <button type="button" class="btn btn-ghost" (click)="removeHoliday()" [disabled]="savingHoliday">Remove</button>
+            }
+            <button type="button" class="btn btn-primary" (click)="saveHoliday()" [disabled]="savingHoliday || !holidayDraft.trim()">
+              @if (savingHoliday) { <span class="spinner"></span> } {{ day.isHoliday ? 'Update holiday' : 'Save holiday' }}
+            </button>
+          </div>
+        }
       </div>
-    </div>
-
-    <div class="modal-actions">
-      <button
-        class="modal-btn btn-office"
-        (click)="setDayStatus('IN_OFFICE')"
-        [class.active]="selectedDay.isInOffice"
-      >
-        📍 In Office
-      </button>
-      <button
-        class="modal-btn btn-leave"
-        (click)="setDayStatus('APPROVED_ABSENCE')"
-        [class.active]="selectedDay.isApprovedAbsence"
-      >
-        📅 Approved Leave
-        <span class="rto-hint" *ngIf="selectedDay.isRtoDay">(credited to RTO)</span>
-        <span class="rto-hint no-impact" *ngIf="!selectedDay.isRtoDay">(no RTO impact)</span>
-      </button>
-      <button
-        class="modal-btn btn-holiday"
-        (click)="saveHoliday()"
-        [disabled]="savingHoliday || !holidayNameDraft.trim()"
-        [class.active]="selectedDay.isHoliday"
-        *ngIf="!selectedDay.isSharedHoliday"
-      >
-        🏛 {{ selectedDay.isHoliday ? 'Update Holiday' : 'Holiday' }}
-        <span class="rto-hint holiday-hint">{{ selectedDay.isHoliday ? 'edit note / name' : 'manual holiday entry' }}</span>
-      </button>
-      <button
-        class="modal-btn btn-clear"
-        (click)="clearDay()"
-        *ngIf="selectedDay.isInOffice || selectedDay.isApprovedAbsence"
-      >
-        🗑 Remove Record
-      </button>
-      <button
-        class="modal-btn btn-clear btn-remove-holiday"
-        (click)="removeHoliday()"
-        [disabled]="savingHoliday"
-        *ngIf="selectedDay.isHoliday && !selectedDay.isSharedHoliday"
-      >
-        🗑 Remove Holiday
-      </button>
-    </div>
-  </div>
-</div>
+    }
+  </app-sheet>
+}

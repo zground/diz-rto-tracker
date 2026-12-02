@@ -1,21 +1,100 @@
-<div class="app-shell">
-  <header class="app-header" *ngIf="auth.isLoggedIn">
-    <div class="header-inner">
-      <div class="header-brand">
-        <img src="assets/calendar-svgrepo-com.svg" alt="RTO Tracker Logo" class="brand-icon" />
-        <div>
-          <h1 class="brand-title">RTO Tracker</h1>
-          <p class="brand-sub">Return-To-Office Compliance Dashboard</p>
+<div class="app" [class.app--authed]="auth.isLoggedIn">
+  @if (auth.isLoggedIn) {
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="assets/icons/icon.svg" alt="" width="36" height="36" />
+          <div>
+            <p class="brand-title">RTO Tracker</p>
+            <p class="brand-sub">Hi, {{ auth.firstName }}</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          @if (pwa.canInstall()) {
+            <button type="button" class="install-pill" (click)="install()">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Install
+            </button>
+          }
+          <button type="button" class="avatar" (click)="accountOpen = true" aria-label="Account and settings">
+            {{ auth.initials }}
+          </button>
         </div>
       </div>
-      <div class="header-user">
-        <span class="welcome-text">Welcome, <strong>{{ auth.fullName }}</strong></span>
-        <button class="logout-btn" (click)="auth.logout()">Sign Out</button>
-      </div>
-    </div>
-  </header>
-  <main class="app-main" [class.no-header]="!auth.isLoggedIn">
+      @if (!pwa.online()) {
+        <div class="offline" role="status">You're offline. Changes will fail until you reconnect.</div>
+      }
+    </header>
+  }
+
+  <main class="main" [class.main--bare]="!auth.isLoggedIn">
     <router-outlet></router-outlet>
   </main>
-  <app-footer *ngIf="auth.isLoggedIn"></app-footer>
+
+  @if (auth.isLoggedIn) { <app-footer></app-footer> }
+</div>
+
+<!-- Account sheet -->
+@if (accountOpen) {
+  <app-sheet title="Account" (closed)="accountOpen = false">
+    <div class="who">
+      <span class="avatar avatar--lg">{{ auth.initials }}</span>
+      <div>
+        <p class="who-name">{{ auth.fullName }}</p>
+        <p class="who-meta">Employee no. {{ auth.employeeNo }}</p>
+      </div>
+    </div>
+
+    <div class="menu">
+      @if (pwa.canInstall()) {
+        <button type="button" class="menu-row" (click)="install()">
+          <span class="menu-ico">📲</span>
+          <span class="menu-text"><strong>Install app</strong><small>Add RTO Tracker to your home screen</small></span>
+        </button>
+      } @else if (showIosInstallHint) {
+        <div class="menu-row menu-row--static">
+          <span class="menu-ico">📲</span>
+          <span class="menu-text"><strong>Install on iPhone</strong><small>Tap Share <b aria-hidden="true">⎋</b> then “Add to Home Screen”</small></span>
+        </div>
+      }
+
+      @if (analytics.enabled) {
+        <label class="menu-row">
+          <span class="menu-ico">📊</span>
+          <span class="menu-text"><strong>Usage analytics</strong><small>Anonymous, helps improve the app</small></span>
+          <input type="checkbox" class="switch" [checked]="analytics.consent() === 'granted'"
+                 (change)="toggleAnalytics($any($event.target).checked)" />
+        </label>
+      }
+
+      <button type="button" class="menu-row menu-row--danger" (click)="signOut()">
+        <span class="menu-ico">↩</span>
+        <span class="menu-text"><strong>Sign out</strong></span>
+      </button>
+    </div>
+    <p class="version">RTO Tracker v{{ version }}</p>
+  </app-sheet>
+}
+
+<!-- Analytics consent (only when GA4 is configured and the user hasn't chosen) -->
+@if (analytics.needsConsent) {
+  <div class="consent" role="dialog" aria-label="Analytics consent">
+    <p>We use Google Analytics to see which features get used. No names, employee numbers or attendance dates are sent.</p>
+    <div class="consent-actions">
+      <button type="button" class="btn btn-ghost" (click)="analytics.setConsent('denied')">No thanks</button>
+      <button type="button" class="btn btn-primary" (click)="analytics.setConsent('granted')">Allow</button>
+    </div>
+  </div>
+}
+
+<!-- Toasts -->
+<div class="toasts" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div class="toast toast--{{ t.kind }}">
+      <span>{{ t.message }}</span>
+      @if (t.action) {
+        <button type="button" (click)="t.action.run(); toast.dismiss(t.id)">{{ t.action.label }}</button>
+      }
+    </div>
+  }
 </div>

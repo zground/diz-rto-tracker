@@ -1,13 +1,13 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { AnalyticsService } from '../../core/analytics.service';
 
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink],
   templateUrl: './forgot-password.component.html',
   styleUrls: ['./forgot-password.component.css'],
 })
@@ -18,7 +18,7 @@ export class ForgotPasswordComponent {
   loading = false;
   sent    = false;
 
-  constructor(private auth: AuthService) {}
+  constructor(private auth: AuthService, private analytics: AnalyticsService) {}
 
   submit(): void {
     this.error = '';
@@ -30,6 +30,7 @@ export class ForgotPasswordComponent {
     this.loading = true;
     this.auth.forgotPassword(this.email).subscribe({
       next: res => {
+        this.analytics.track('password_reset_request');
         this.message = res.message;
         this.sent    = true;
         this.loading = false;
