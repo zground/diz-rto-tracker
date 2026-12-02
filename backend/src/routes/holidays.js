@@ -2,7 +2,7 @@ const express = require('express');
 const router  = express.Router();
 const pool    = require('../db');
 const auth    = require('../middleware/auth');
-const { toDateString } = require('../rtoUtils');
+const { toDateString, isValidDateString } = require('../rtoUtils');
 
 /**
  * GET /api/holidays?year=2026
@@ -37,10 +37,10 @@ router.get('/', auth, async (req, res) => {
  */
 router.post('/', auth, async (req, res) => {
   try {
-    const { date, name } = req.body;
+    const { date, name } = req.body || {};
     if (!date || !name) return res.status(400).json({ error: 'date and name are required.' });
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD.' });
+    if (!isValidDateString(date)) {
+      return res.status(400).json({ error: 'Invalid date. Use YYYY-MM-DD.' });
     }
     if (typeof name !== 'string' || name.trim().length === 0) {
       return res.status(400).json({ error: 'Holiday name must not be empty.' });
@@ -67,8 +67,8 @@ router.post('/', auth, async (req, res) => {
 router.delete('/:date', auth, async (req, res) => {
   try {
     const dateStr = req.params.date;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      return res.status(400).json({ error: 'Invalid date format. Use YYYY-MM-DD.' });
+    if (!isValidDateString(dateStr)) {
+      return res.status(400).json({ error: 'Invalid date. Use YYYY-MM-DD.' });
     }
 
     const [result] = await pool.query(

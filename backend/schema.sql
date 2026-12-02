@@ -1,8 +1,6 @@
--- RTO Tracker Database Schema
--- Run this in cPanel phpMyAdmin or MySQL CLI
--- Database: dizwyzlq_rto-prod
-
-USE `dizwyzlq_rto-prod`;
+-- RTO Tracker Database Schema (fresh install)
+-- Select the target database first (phpMyAdmin: click it; CLI: mysql -u user -p <db_name> < schema.sql).
+-- Existing databases: run the files in migrations/ instead, oldest first.
 
 CREATE TABLE IF NOT EXISTS users (
   id            INT AUTO_INCREMENT PRIMARY KEY,
@@ -10,6 +8,7 @@ CREATE TABLE IF NOT EXISTS users (
   employee_no   VARCHAR(50)  UNIQUE NOT NULL,
   email         VARCHAR(150) UNIQUE NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  token_version INT UNSIGNED NOT NULL DEFAULT 0,  -- bumped on password reset; invalidates older JWTs
   created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -17,7 +16,7 @@ CREATE TABLE IF NOT EXISTS attendance (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   user_id    INT NOT NULL,
   date       DATE NOT NULL,
-  status     ENUM('IN_OFFICE','APPROVED_ABSENCE') NOT NULL,
+  status     ENUM('IN_OFFICE','APPROVED_ABSENCE','BUSINESS_EVENT') NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY unique_user_date (user_id, date),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -42,7 +41,7 @@ CREATE TABLE IF NOT EXISTS holidays (
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
   id         INT AUTO_INCREMENT PRIMARY KEY,
   user_id    INT NOT NULL,
-  token      VARCHAR(255) UNIQUE NOT NULL,
+  token      VARCHAR(255) UNIQUE NOT NULL,  -- SHA-256 hex of the emailed token, never the raw token
   expires_at TIMESTAMP NOT NULL,
   used       TINYINT(1) DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
