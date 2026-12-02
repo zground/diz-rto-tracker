@@ -1,4 +1,4 @@
- # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.2-blue)
+ # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.3-blue)
 
 Personal return-to-office compliance tracker. Logs daily attendance against company RTO policy (Tue/Wed/Thu requirement) and gives a live compliance percentage at a glance. Installable as an app (PWA) on phone and desktop.
 
@@ -125,6 +125,10 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ---
 
 ## Changelog
+
+### v6.0.3 — December 2026
+- **Fix:** The status label and ring colour now follow the % on the ring, so 22% no longer reads "On track".
+- **Change:** Compliance bands are now On track ≥ 85 %, Needs attention 80–84 %, At risk < 80 % (ring and YTD).
 
 ### v6.0.2 — December 2026
 - **Analytics:** GA4 live on production (`G-LBMPYGD538`, Dizweb Business Platform account), behind the consent banner. Local dev stays off.

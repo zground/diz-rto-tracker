@@ -104,13 +104,14 @@ export class CalendarComponent implements OnInit {
     return this.monthValue < cur ? 'past' : this.monthValue > cur ? 'future' : 'current';
   }
 
-  get tier() { return complianceTier(this.stats?.percentage ?? null); }
+  /** Label and ring colour follow the % on the ring (month progress). */
+  get tier() { return complianceTier(this.monthProgress); }
   get ytdTier() { return complianceTier(this.ytd?.ytdPercentage ?? null); }
 
   /**
    * Ring = progress toward the whole month's target: every day logged as
-   * attended this month (past or ahead) ÷ the month's expected days. The on-pace %
-   * (stats.percentage, to date) drives the tier label and colour instead.
+   * attended this month (past or ahead) ÷ the month's expected days. The tier label and colour
+   * follow this number; the pace line shows the to-date % for context.
    */
   get monthProgress(): number | null {
     const s = this.stats;
@@ -126,7 +127,7 @@ export class CalendarComponent implements OnInit {
   get paceLine(): string {
     const s = this.stats;
     if (!s || this.phase !== 'current' || s.percentage === null) return '';
-    return `Pace: ${s.actualDays} of ${s.expectedDays} RTO day${s.expectedDays === 1 ? '' : 's'} so far (${s.percentage}%)`;
+    return `So far: ${s.actualDays} of ${s.expectedDays} RTO day${s.expectedDays === 1 ? '' : 's'} attended (${s.percentage}%)`;
   }
 
   get todayDate(): Date { return dateAt(this.todayStr); }
