@@ -127,6 +127,7 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ## Changelog
 
 ### v6.0.2 — December 2026
+- **Analytics:** GA4 live on production (`G-LBMPYGD538`, Dizweb Business Platform account), behind the consent banner. Local dev stays off.
 - **Fix:** The ring and the "Attended" tile now count every day you log in the month, including days logged ahead, against the month target. Leaves still lower the target. The pace line stays "so far" only.
 
 ### v6.0.1 — December 2026
