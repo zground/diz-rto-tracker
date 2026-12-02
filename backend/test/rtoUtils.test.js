@@ -113,3 +113,16 @@ test('percentOf rounds and guards zero', () => {
   assert.equal(percentOf(2, 3), 67);
   assert.equal(percentOf(0, 0), null);
 });
+
+test('month progress counts days logged ahead; the to-date pace does not', () => {
+  // Dec 2026, today = Wed Dec 2. Event Dec 1, leave Thu Dec 10 (future), office Tue Dec 15 + Wed Dec 16 (future).
+  const s = calculateRtoStats(2026, 12, {
+    businessEvents: ['2026-12-01'], approvedAbsences: ['2026-12-10'],
+    inOffice: ['2026-12-15', '2026-12-16'], today: '2026-12-02',
+  });
+  assert.equal(s.expectedDaysMonth, 14);  // 15 Tue–Thu minus the leave
+  assert.equal(s.attendedDaysMonth, 3);   // past event + 2 days logged ahead
+  assert.equal(s.remainingDays, 11);
+  assert.equal(s.actualDays, 1);          // pace: only days that have passed
+  assert.equal(s.percentage, 100);
+});

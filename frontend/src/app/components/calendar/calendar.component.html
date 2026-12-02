@@ -12,7 +12,7 @@
           </svg>
           <div class="ring-label">
             <strong>{{ monthProgress === null ? '—' : monthProgress + '%' }}</strong>
-            <span>{{ phase === 'future' ? 'planned' : 'of month' }}</span>
+            <span>of month</span>
           </div>
         </div>
         <div class="hero-copy">
@@ -26,7 +26,7 @@
       </div>
 
       <dl class="hero-stats">
-        <div><dt>Attended</dt><dd>{{ stats.actualDays }}<small>/{{ stats.expectedDaysMonth }}</small></dd></div>
+        <div><dt>Attended</dt><dd>{{ stats.attendedDaysMonth }}<small>/{{ stats.expectedDaysMonth }}</small></dd></div>
         <div><dt>To go</dt><dd>{{ stats.remainingDays }}</dd></div>
         <div><dt>Events</dt><dd class="t-event">{{ stats.businessEvents }}</dd></div>
         <div><dt>Leaves</dt><dd class="t-leave">{{ stats.approvedAbsences }}</dd></div>
@@ -185,7 +185,7 @@
       <details class="card how">
         <summary>How compliance is calculated</summary>
         <ul>
-          <li><strong>The ring</strong> shows progress toward this month's target. <strong>On track / At risk</strong> is your pace on the days that have passed so far.</li>
+          <li><strong>The ring</strong> shows progress toward this month's target, counting every day you've logged, including days logged ahead. <strong>On track / At risk</strong> is your pace on the days that have passed so far.</li>
           <li><strong>Expected days</strong> are Tue, Wed and Thu, minus holidays and approved leave.</li>
           <li><strong>Attended</strong> is any weekday logged as 🏢 In Office or 💼 Business Event. Mon/Fri attendance is a bonus.</li>
           <li><strong>To date:</strong> only days that have passed count, plus today once you log it. Future days never lower your %.</li>

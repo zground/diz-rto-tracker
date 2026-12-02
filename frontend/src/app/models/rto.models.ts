@@ -24,6 +24,8 @@ export interface RtoStats {
   percentage: number | null;
   /** Tue–Thu in the whole month, minus holidays and leave. */
   expectedDaysMonth: number;
+  /** Days logged as attended anywhere in the month, including days logged ahead. */
+  attendedDaysMonth: number;
   /** Attended days still needed to hit 100% for the whole month. */
   remainingDays: number;
   approvedAbsences: number;
