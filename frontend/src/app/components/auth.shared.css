@@ -37,6 +37,7 @@
 .auth-row { display: flex; justify-content: flex-end; margin-top: -4px; font-size: 14px; }
 .auth-switch { text-align: center; color: var(--muted); font-size: 14.5px; }
 .auth-switch a { font-weight: 700; }
+.auth-coffee { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
 .auth-legal { text-align: center; color: var(--muted); font-size: 12px; margin-top: 8px; }
 
 @media (min-width: 900px) {

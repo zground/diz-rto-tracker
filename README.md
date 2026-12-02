@@ -1,4 +1,4 @@
- # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.0.3-blue)
+ # RTO Tracker &nbsp;![version](https://img.shields.io/badge/version-6.1.0-blue)
 
 Personal return-to-office compliance tracker. Logs daily attendance against company RTO policy (Tue/Wed/Thu requirement) and gives a live compliance percentage at a glance. Installable as an app (PWA) on phone and desktop.
 
@@ -125,6 +125,10 @@ The Angular dev server proxies `/api` requests to `http://localhost:3000` via `p
 ---
 
 ## Changelog
+
+### v6.1.0 — December 2026
+- **Feature:** "Buy me a coffee" link (buymeacoffee.com/dizwebsolutions) on the login page, in the account sheet and in the footer. Plain link, no third-party widget script; clicks tracked as GA4 `support_click` with the placement.
+- **Fix:** The version shown in the account sheet now comes from `package.json` instead of a hard-coded string.
 
 ### v6.0.3 — December 2026
 - **Fix:** The status label and ring colour now follow the % on the ring, so 22% no longer reads "On track".

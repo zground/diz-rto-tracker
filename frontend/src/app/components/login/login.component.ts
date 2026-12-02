@@ -2,12 +2,13 @@ import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { CoffeeComponent } from '../coffee/coffee.component';
 import { AnalyticsService } from '../../core/analytics.service';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, CoffeeComponent],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.css'],
 })
