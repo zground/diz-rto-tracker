@@ -11,8 +11,8 @@
                     [attr.stroke-dasharray]="ringC" [attr.stroke-dashoffset]="ringOffset" />
           </svg>
           <div class="ring-label">
-            <strong>{{ stats.percentage === null ? '—' : stats.percentage + '%' }}</strong>
-            <span>to date</span>
+            <strong>{{ monthProgress === null ? '—' : monthProgress + '%' }}</strong>
+            <span>{{ phase === 'future' ? 'planned' : 'of month' }}</span>
           </div>
         </div>
         <div class="hero-copy">
@@ -21,12 +21,13 @@
             <span class="tier-dot" [style.background]="tier.color"></span>{{ phase === 'future' ? 'Upcoming month' : tier.label }}
           </h1>
           <p class="hero-sub">{{ summaryLine }}</p>
+          @if (paceLine) { <p class="hero-pace">{{ paceLine }}</p> }
         </div>
       </div>
 
       <dl class="hero-stats">
-        <div><dt>Attended</dt><dd>{{ stats.actualDays }}<small>/{{ stats.expectedDays }}</small></dd></div>
-        <div><dt>Target</dt><dd>{{ stats.expectedDaysMonth }}</dd></div>
+        <div><dt>Attended</dt><dd>{{ stats.actualDays }}<small>/{{ stats.expectedDaysMonth }}</small></dd></div>
+        <div><dt>To go</dt><dd>{{ stats.remainingDays }}</dd></div>
         <div><dt>Events</dt><dd class="t-event">{{ stats.businessEvents }}</dd></div>
         <div><dt>Leaves</dt><dd class="t-leave">{{ stats.approvedAbsences }}</dd></div>
       </dl>
@@ -82,7 +83,7 @@
         } @else if (todayIsWeekend) {
           <p class="today-note">No RTO tracking on weekends. Enjoy your rest. 👋</p>
         } @else if (todayCell?.isHoliday && !todayCell?.status) {
-          <p class="today-note">🎌 {{ todayCell?.holidayName }}. Not counted toward RTO.</p>
+          <p class="today-note">{{ todayCell?.holidayIcon }} {{ todayCell?.holidayName }} ({{ holidayKinds[todayCell?.holidayKind ?? 'LOCAL'].label }}). Not counted toward RTO.</p>
         } @else if (todayCell) {
           <div class="quick" role="group" aria-label="Log today">
             @for (s of statusOrder; track s) {
@@ -145,6 +146,7 @@
                         [class.is-rto]="day.isRtoDay"
                         [class.is-missed]="day.isMissed"
                         [class.is-holiday]="day.isHoliday"
+                        [class.has-status]="!!day.status"
                         [class.is-future]="!day.isPast && !day.isToday"
                         [class]="day.status ? 'day tone-' + meta[day.status].tone : 'day'"
                         [class.is-busy]="busyDate === day.date"
@@ -152,10 +154,11 @@
                         [attr.aria-label]="dayAria(day)"
                         (click)="openDay(day)">
                   <span class="day-num">{{ day.dayNumber }}</span>
+                  @if (day.isHoliday) {
+                    <span class="day-ico day-ico--top" aria-hidden="true">{{ day.holidayIcon }}</span>
+                  }
                   @if (day.status) {
                     <span class="day-ico" aria-hidden="true">{{ meta[day.status].icon }}</span>
-                  } @else if (day.isHoliday) {
-                    <span class="day-ico" aria-hidden="true">🎌</span>
                   } @else if (day.isMissed) {
                     <span class="day-dot" aria-hidden="true"></span>
                   }
@@ -182,6 +185,7 @@
       <details class="card how">
         <summary>How compliance is calculated</summary>
         <ul>
+          <li><strong>The ring</strong> shows progress toward this month's target. <strong>On track / At risk</strong> is your pace on the days that have passed so far.</li>
           <li><strong>Expected days</strong> are Tue, Wed and Thu, minus holidays and approved leave.</li>
           <li><strong>Attended</strong> is any weekday logged as 🏢 In Office or 💼 Business Event. Mon/Fri attendance is a bonus.</li>
           <li><strong>To date:</strong> only days that have passed count, plus today once you log it. Future days never lower your %.</li>
@@ -200,8 +204,14 @@
 <!-- ── Day sheet ─────────────────────────────────────── -->
 @if (selectedDay; as day) {
   <app-sheet [title]="sheetTitle(day)" [eyebrow]="day.isRtoDay ? 'RTO day' : 'Bonus day (Mon/Fri)'" (closed)="closeDay()">
-    @if (day.isSharedHoliday) {
-      <p class="alert alert-info sheet-note">🎌 Public holiday: {{ day.holidayName }}. Not counted toward RTO.</p>
+    @if (day.isHoliday) {
+      <div class="hol-banner">
+        <span class="hol-banner-ico" aria-hidden="true">{{ day.holidayIcon }}</span>
+        <span class="hol-banner-text">
+          <strong>{{ day.holidayName }}</strong>
+          <small>{{ holidayKinds[day.holidayKind ?? 'LOCAL'].label }}{{ day.isSharedHoliday ? ' · Public' : ' · Added by you' }} · Not counted toward RTO</small>
+        </span>
+      </div>
     }
 
     <div class="options" role="radiogroup" aria-label="Status for this day">
@@ -228,13 +238,25 @@
     @if (!day.isSharedHoliday) {
       <div class="holiday">
         @if (!holidayOpen) {
-          <button type="button" class="holiday-toggle" (click)="holidayOpen = true">🎌 Mark as a holiday</button>
+          <button type="button" class="holiday-toggle" (click)="holidayOpen = true">📅 Mark as a holiday</button>
         } @else {
           <div class="field">
             <label for="holidayName">Holiday name</label>
             <input id="holidayName" class="input" type="text" maxlength="150" placeholder="e.g. Company foundation day"
                    [(ngModel)]="holidayDraft" (keydown.enter)="saveHoliday()" />
             <span class="hint">Holidays are removed from your expected days.</span>
+          </div>
+          <div class="field">
+            <span class="field-label" id="holidayKindLabel">Type</span>
+            <div class="kind-pick" role="radiogroup" aria-labelledby="holidayKindLabel">
+              @for (k of holidayKindOrder; track k) {
+                <button type="button" role="radio" class="kind-opt" [class.is-active]="holidayKindDraft === k"
+                        [attr.aria-checked]="holidayKindDraft === k" (click)="holidayKindDraft = k">
+                  {{ holidayKinds[k].short }}
+                </button>
+              }
+            </div>
+            <span class="hint">{{ holidayKinds[holidayKindDraft].label }}</span>
           </div>
           <div class="holiday-actions">
             @if (day.isHoliday) {

@@ -121,7 +121,7 @@ a:hover { text-decoration: underline; }
 }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.field label, .field-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .input {
   width: 100%; min-height: 50px; padding: 0 14px;
   border: 1.5px solid var(--line); border-radius: 14px;

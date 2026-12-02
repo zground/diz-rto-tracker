@@ -5,7 +5,8 @@ import { RtoService } from '../../services/rto.service';
 import { AnalyticsService } from '../../core/analytics.service';
 import { ToastService } from '../../core/toast.service';
 import { STATUS_META, STATUS_ORDER, complianceTier } from '../../core/status';
-import { AttendanceStatus, CalendarDay, MonthlyData, RtoStats, YtdData } from '../../models/rto.models';
+import { HOLIDAY_KIND_META, HOLIDAY_KIND_ORDER, holidayIcon } from '../../core/holiday';
+import { AttendanceStatus, CalendarDay, HolidayKind, MonthlyData, RtoStats, YtdData } from '../../models/rto.models';
 import { AdSlotComponent, AD_SLOTS, isAdSlotConfigured } from '../ad-slot/ad-slot.component';
 import { SheetComponent } from '../sheet/sheet.component';
 
@@ -46,6 +47,8 @@ export class CalendarComponent implements OnInit {
   readonly meta = STATUS_META;
   readonly statusOrder = STATUS_ORDER;
   readonly ringC = RING_C;
+  readonly holidayKinds = HOLIDAY_KIND_META;
+  readonly holidayKindOrder = HOLIDAY_KIND_ORDER;
   readonly weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   readonly adSlot = AD_SLOTS.dashboardBottom;
   readonly showAd = isAdSlotConfigured(this.adSlot);
@@ -64,6 +67,7 @@ export class CalendarComponent implements OnInit {
 
   selectedDay: CalendarDay | null = null;
   holidayDraft = '';
+  holidayKindDraft: HolidayKind = 'LOCAL';
   holidayOpen = false;
   savingHoliday = false;
 
@@ -103,9 +107,26 @@ export class CalendarComponent implements OnInit {
   get tier() { return complianceTier(this.stats?.percentage ?? null); }
   get ytdTier() { return complianceTier(this.ytd?.ytdPercentage ?? null); }
 
+  /**
+   * Ring = progress toward the whole month's target (attended so far ÷ month's
+   * expected days), so it can't read 100% after the first day. The on-pace %
+   * (stats.percentage, to date) drives the tier label and colour instead.
+   */
+  get monthProgress(): number | null {
+    const s = this.stats;
+    if (!s || s.expectedDaysMonth === 0 || this.phase === 'future') return null;
+    return Math.min(100, Math.round((s.actualDays / s.expectedDaysMonth) * 100));
+  }
+
   get ringOffset(): number {
-    const pct = Math.min(100, Math.max(0, this.stats?.percentage ?? 0));
-    return RING_C * (1 - pct / 100);
+    return RING_C * (1 - (this.monthProgress ?? 0) / 100);
+  }
+
+  /** "1 of 1 RTO days so far (100%)": the to-date pace, current month only. */
+  get paceLine(): string {
+    const s = this.stats;
+    if (!s || this.phase !== 'current' || s.percentage === null) return '';
+    return `Pace: ${s.actualDays} of ${s.expectedDays} RTO day${s.expectedDays === 1 ? '' : 's'} so far (${s.percentage}%)`;
   }
 
   get todayDate(): Date { return dateAt(this.todayStr); }
@@ -136,7 +157,7 @@ export class CalendarComponent implements OnInit {
 
   dayAria(day: CalendarDay): string {
     const parts = [dateAt(day.date).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })];
-    if (day.isHoliday) parts.push(`Holiday: ${day.holidayName}`);
+    if (day.isHoliday) parts.push(`${HOLIDAY_KIND_META[day.holidayKind ?? 'LOCAL'].label}: ${day.holidayName}`);
     if (day.status) parts.push(STATUS_META[day.status].label);
     else if (day.isMissed) parts.push('Missed RTO day');
     else if (day.isRtoDay) parts.push('RTO day');
@@ -312,6 +333,7 @@ export class CalendarComponent implements OnInit {
     if (!day.isCurrentMonth) return;
     this.selectedDay = day;
     this.holidayDraft = day.isSharedHoliday ? '' : (day.holidayName ?? '');
+    this.holidayKindDraft = day.isSharedHoliday ? 'LOCAL' : (day.holidayKind ?? 'LOCAL');
     this.holidayOpen = day.isHoliday && !day.isSharedHoliday;
   }
 
@@ -335,11 +357,11 @@ export class CalendarComponent implements OnInit {
     if (!day || !name || this.savingHoliday) return;
 
     this.savingHoliday = true;
-    this.rto.saveHoliday(day.date, name.slice(0, 150)).subscribe({
+    this.rto.saveHoliday(day.date, name.slice(0, 150), this.holidayKindDraft).subscribe({
       next: () => {
         this.savingHoliday = false;
         this.analytics.track('save_holiday');
-        this.toast.show(`🎌 Holiday saved for ${this.shortDate(day.date)}`);
+        this.toast.show(`${holidayIcon(name, this.holidayKindDraft)} Holiday saved for ${this.shortDate(day.date)}`);
         this.closeDay();
         this.load({ silent: true });
       },
@@ -421,6 +443,8 @@ export class CalendarComponent implements OnInit {
           status,
           isHoliday: !!holiday,
           holidayName: holiday?.name,
+          holidayKind: holiday?.kind,
+          holidayIcon: holiday ? holidayIcon(holiday.name, holiday.kind) : undefined,
           isSharedHoliday: !!holiday?.isShared,
           isPast,
           isMissed: isCurrentMonth && isRtoDay && isPast && !holiday && !status,
